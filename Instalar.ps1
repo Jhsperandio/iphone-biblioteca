@@ -153,10 +153,18 @@ if (-not $SoDependencias) {
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" }
     $wv462 = Join-Path $Data 'webview2\net462'
-    Get-Process iPhoneBiblioteca -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    # fecha o app aberto e ESPERA ele sair de verdade (senão os arquivos continuam em uso)
+    $running = @(Get-Process iPhoneBiblioteca -ErrorAction SilentlyContinue)
+    if ($running) { Info 'fechando o app aberto…'; $running | Stop-Process -Force -ErrorAction SilentlyContinue; $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300 }
+    function Copy-IfChanged($from, $to) {
+        # só copia o que mudou; se o arquivo ainda estiver preso, tenta de novo por alguns segundos
+        $sha = { param($p) [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($p))) }
+        if ((Test-Path $to) -and (& $sha $from) -eq (& $sha $to)) { return }
+        for ($i = 0; ; $i++) { try { Copy-Item $from $to -Force -ErrorAction Stop; return } catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 250 } }
+    }
     try {
         foreach ($d in 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll') {
-            Copy-Item (Join-Path $wv462 $d) $AppDir -Force
+            Copy-IfChanged (Join-Path $wv462 $d) (Join-Path $AppDir $d)
         }
         $out = & $csc /nologo /target:winexe /optimize+ "/out:$AppDir\iPhoneBiblioteca.exe" "/win32icon:$AppDir\app.ico" `
             /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$AppDir\Microsoft.Web.WebView2.Core.dll" "/r:$AppDir\Microsoft.Web.WebView2.WinForms.dll" `
