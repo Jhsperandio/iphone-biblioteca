@@ -241,6 +241,23 @@ footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;di
 .sheet{background:var(--bg);border-radius:16px;overflow:hidden;width:min(720px,92vw);box-shadow:0 20px 60px #000}
 .sheet img{width:100%;max-height:60vh;object-fit:contain;background:#000;display:block}
 .sheet .block{margin:14px;border-radius:10px}
+/* selo de atualização pronta */
+.upd{display:none;align-items:center;gap:5px;height:20px;padding:0 9px;border-radius:10px;background:#0a84ff26;color:#64aaff;font-size:11px;font-weight:600;white-space:nowrap}
+.upd.on{display:flex}.upd:hover{background:#0a84ff40;color:#fff}
+
+/* tela inicial: pastas fixadas */
+.pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+.pin{position:relative;background:var(--block);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;cursor:pointer;
+  transition:background .12s,transform .12s;min-height:96px}
+.pin:hover{background:#323234}.pin:active{transform:scale(.98)}
+.pin .pic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:16px}
+.pin .pic img{width:34px;height:34px;border-radius:9px}
+.pin b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;margin-top:2px}
+.pin.add{border:1.5px dashed #48484a;background:transparent;align-items:center;justify-content:center;color:var(--muted);gap:6px}
+.pin.add:hover{border-color:var(--blue);color:var(--blue)}
+.pinbtn{margin-left:6px}
+
 /* ================= modo compacto (padrão): menos espaço, mesma clareza ================= */
 :root{--tile:100px}
 body{font-size:13px}
@@ -310,7 +327,8 @@ footer{padding:7px 14px 9px;gap:7px}
     </div>
     <div class="nav">
       <div class="seg" id="kind">
-        <button data-k="video" class="on" title="Vídeos"><i class="i">&#xE714;</i></button>
+        <button data-k="inicio" class="on" title="Início (pastas fixadas)"><i class="i">&#xE80F;</i></button>
+        <button data-k="video" title="Vídeos"><i class="i">&#xE714;</i></button>
         <button data-k="foto" title="Fotos"><i class="i">&#xEB9F;</i></button>
         <button data-k="all" title="Tudo"><i class="i">&#xE80A;</i></button>
         <button data-k="arquivos" title="Arquivos (app Arquivos do iPhone)"><i class="i">&#xEC50;</i></button>
@@ -320,7 +338,7 @@ footer{padding:7px 14px 9px;gap:7px}
         <button data-v="pastas" title="Pastas do iPhone"><i class="i">&#xE8B7;</i></button>
       </div>
     </div>
-    <div class="r"><div class="pill" id="status"><span class="dot"></span><span>Procurando…</span></div></div>
+    <div class="r"><button class="upd" id="upd" title="Instalar a versão nova agora"></button><div class="pill" id="status"><span class="dot"></span><span>Procurando…</span></div></div>
   </header>
 
   <main id="main"></main>
@@ -398,6 +416,10 @@ const TOKEN="__TOKEN__";
 { const _fetch=window.fetch.bind(window);
   window.fetch=(u,o={})=>typeof u==="string"&&u.startsWith("/")?_fetch(u,{...o,headers:{...(o.headers||{}),"X-IB-Token":TOKEN}}):_fetch(u,o); }
 const $=id=>document.getElementById(id);
+// o "id" (i1, i2…) é só a posição na leitura atual e muda quando o iPhone muda; a chave do arquivo evita
+// que o cache do navegador mostre a miniatura de outro item no lugar
+const mediaKey=i=>encodeURIComponent(`${i.name}|${i.size}|${i.date}`);
+const thumbUrl=(i,big)=>`/api/miniatura?id=${i.id}&k=${mediaKey(i)}${big?"&grande=1":""}`;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>{const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++}return (i>1?n.toFixed(1).replace(".",","):Math.round(n))+" "+u[i]};
 const MES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
@@ -407,7 +429,7 @@ const dayLabel=k=>{const d=new Date(k+"T12:00:00"),t=new Date();const y=new Date
   if(same(d,t))return "Hoje"; if(same(d,y))return "Ontem";
   return `${SEM[d.getDay()]}, ${d.getDate()} de ${MES[d.getMonth()]}${d.getFullYear()!==t.getFullYear()?" de "+d.getFullYear():""}`};
 
-let lib=null, kind="video", view="data", folder=null, sel=new Set(), last=null, loading=false;
+let lib=null, kind="inicio", view="data", folder=null, sel=new Set(), last=null, loading=false;
 
 async function load(refresh){
   if(loading)return; loading=true;
@@ -512,10 +534,12 @@ function render(){
   paintStatus();
   if(lib){ $("destPath").textContent=lib.dest; $("destPath").title=lib.dest;
     document.querySelectorAll("#org button").forEach(b=>b.classList.toggle("on",b.dataset.o===lib.organize)); }
-  const files=kind==="arquivos";
-  $("view").style.display=files?"none":""; $("org").style.display=files?"none":""; $("zoom").style.visibility=files?"hidden":"";
+  const files=kind==="arquivos", home=kind==="inicio";
+  $("view").style.display=files||home?"none":""; $("org").style.display=files||home?"none":""; $("zoom").style.visibility=files||home?"hidden":"";
+  $("copy").style.visibility=home?"hidden":"";
 
   const m=$("main");
+  if(home) return renderHome(m);
   if(files) return renderFiles(m);
   if(!lib||!lib.connected){
     m.innerHTML=`<div class="title"><div><h1>Biblioteca</h1><p>Nenhum iPhone encontrado</p></div></div>
@@ -561,7 +585,7 @@ function tile(i){
   const s=sel.has(i.id);
   return `<div class="tile${s?" sel":""}" data-id="${i.id}" title="${esc(i.name)}">
     <div class="ph i">${i.kind==="video"?"&#xE714;":"&#xEB9F;"}</div>
-    <img data-src="/api/miniatura?id=${i.id}" alt="">
+    <img data-src="${thumbUrl(i)}" alt="">
     ${i.kind==="video"?`<div class="shade"></div><div class="badge"><i class="i" style="font-size:10px">&#xE768;</i>${i.live?"Live":""}<span class="sz">${fmt(i.size)}</span></div>`:""}
     ${i.copied?`<div class="done"><i class="i" style="font-size:9px">&#xE73E;</i>no PC</div>`:""}
     <div class="chk"></div></div>`;
@@ -633,16 +657,26 @@ document.addEventListener("keydown",e=>{
 $("status").onclick=showDevice;
 
 // topo
-$("kind").onclick=e=>{const b=e.target.closest("button");if(!b)return;kind=b.dataset.k;
-  document.querySelectorAll("#kind button").forEach(x=>x.classList.toggle("on",x===b));
-  if(kind==="arquivos"&&fApps===null) loadApps(); else render()};
+$("kind").onclick=e=>{const b=e.target.closest("button");if(!b)return; setKind(b.dataset.k)};
+function setKind(k){
+  kind=k; document.querySelectorAll("#kind button").forEach(x=>x.classList.toggle("on",x.dataset.k===k));
+  if(kind==="arquivos"&&fApps===null) loadApps(); else render();
+}
+function setView(v){ view=v; document.querySelectorAll("#view button").forEach(x=>x.classList.toggle("on",x.dataset.v===v)) }
 $("view").onclick=e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;folder=null;
   document.querySelectorAll("#view button").forEach(x=>x.classList.toggle("on",x===b));render()};
 $("zoom").oninput=e=>document.documentElement.style.setProperty("--tile",e.target.value+"px");
 $("refresh").onclick=()=>{loadDevice(); if(kind==="arquivos"){ fApp?openPath(fPath):loadApps() } else load(true)};
 
 // rodapé
-const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+// junto com o id vai a chave do arquivo: se a lista do iPhone mudou nesse meio-tempo, o servidor acha o
+// arquivo certo (ou ignora) em vez de agir sobre outro item — importante para "apagar"
+const keyOf=id=>{ const i=lib?.items.find(x=>x.id===id); return i?`${i.name}|${i.size}|${i.date}`:"" };
+const post=(u,b)=>{
+  if(b&&Array.isArray(b.ids)) b={...b,keys:b.ids.map(keyOf)};
+  if(b&&b.id) b={...b,key:keyOf(b.id)};
+  return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+};
 $("org").onclick=async e=>{const b=e.target.closest("button");if(!b)return;await post("/api/config",{organize:b.dataset.o});load()};
 $("chooseDest").onclick=async()=>{const r=await post("/api/escolher-pasta");if(r.ok)load()};
 $("openDest").onclick=()=>post("/api/abrir-pasta");
@@ -682,6 +716,85 @@ async function poll(){
   wasBusy=busy;
   if(busy) polling=setTimeout(poll,500);
 }
+
+// =============================================================== tela inicial: pastas fixadas
+// tipos: galeria {kind:video|foto|all} · pasta (do iPhone) {folder} · app {bundle,appName,path} · pc {path}
+let pins=null;
+async function loadPins(){ try{ pins=(await fetch("/api/fixados").then(r=>r.json())).pins||[] }catch(e){ pins=[] } if(kind==="inicio") render() }
+async function savePins(){ await post("/api/fixados",{pins}); if(kind==="inicio") render() }
+const pinId=p=>JSON.stringify([p.type,p.kind||"",p.folder||"",p.bundle||"",p.path||""]);
+function isPinned(p){ return (pins||[]).some(x=>pinId(x)===pinId(p)) }
+function togglePin(p){
+  if(pins===null) pins=[];
+  if(isPinned(p)){ pins=pins.filter(x=>pinId(x)!==pinId(p)); toast("Removido da tela inicial") }
+  else { pins.push(p); toast("Fixado na tela inicial") }
+  savePins();
+}
+function pinInfo(p){
+  // ícone, cor e subtítulo de cada cartão
+  const its=lib?.items||[], fmtN=(n,a,b)=>n+" "+(n===1?a:b);
+  if(p.type==="galeria"){
+    const l=its.filter(i=>(p.kind==="all"||i.kind===p.kind)&&!(p.kind==="video"&&i.live));
+    return {icon:p.kind==="foto"?"&#xEB9F;":p.kind==="video"?"&#xE714;":"&#xE80A;",color:p.kind==="foto"?"#30d158":p.kind==="video"?"#ff9f0a":"#5e5ce6",
+      sub:lib?.connected?`${fmtN(l.length,"item","itens")} · ${fmt(sizeOf(l))}`:"iPhone desconectado"};
+  }
+  if(p.type==="pasta"){ const l=its.filter(i=>i.folder===p.folder); return {icon:"&#xE8B7;",color:"#ff9f0a",sub:lib?.connected?`Pasta do iPhone · ${fmtN(l.length,"item","itens")}`:"iPhone desconectado"} }
+  if(p.type==="app") return {img:`/py/icon?bundle=${encodeURIComponent(p.bundle)}`,sub:[p.appName].concat(p.path?p.path.split("/"):[]).join(" › ")};
+  return {icon:"&#xED25;",color:"#636366",sub:"Pasta no PC"};
+}
+function renderHome(m){
+  if(pins===null){ loadPins(); m.innerHTML=`<div class="empty"><div><div class="spin"></div></div></div>`; updateFooter(); return }
+  const free=dev?.connected&&dev.free!=null?` · ${fmt(dev.free)} livres`:"";
+  let h=`<div class="title"><div class="grow"><h1>Início</h1><p>${dev?.connected?esc(devLabel())+free:lib?.connected?"iPhone conectado":"Nenhum iPhone conectado"}</p></div></div>
+    <div class="cap">Fixados</div><div class="pins">`+
+    pins.map((p,k)=>{ const s=pinInfo(p);
+      return `<div class="pin" data-pin="${k}" title="${esc(p.label)}">
+        <span class="pic" style="background:${s.color||"transparent"}">${s.img?`<img src="${s.img}" alt="">`:`<i class="i">${s.icon}</i>`}</span>
+        <div><b>${esc(p.label)}</b><small>${esc(s.sub)}</small></div></div>` }).join("")+
+    `<div class="pin add" id="pinAdd"><i class="i" style="font-size:18px">&#xE710;</i><small>Fixar pasta</small></div></div>
+    <p style="color:var(--muted);font-size:12px;margin:10px 2px">Fixe qualquer pasta pelo <b>botão direito → Fixar na tela inicial</b> (pastas dos apps, pastas do iPhone ou do PC). Clique com o botão direito num cartão para renomear ou desafixar.</p>`;
+  m.innerHTML=h; updateFooter();
+}
+function openPin(p){
+  if(p.type==="galeria"){ folder=null; setView("data"); setKind(p.kind); return }
+  if(p.type==="pasta"){ setView("pastas"); folder=p.folder; setKind("all"); return }
+  if(p.type==="pc"){ post("/api/abrir-local",{path:p.path||lib?.dest}); return }
+  if(p.type==="app"){
+    fApp={bundle:p.bundle,name:p.appName}; kind="arquivos";
+    document.querySelectorAll("#kind button").forEach(x=>x.classList.toggle("on",x.dataset.k==="arquivos"));
+    if(fApps===null) fetch("/py/apps").then(r=>r.json()).then(r=>{fApps=r.apps||[]}).catch(()=>{fApps=[]});
+    openPath(p.path||"");
+  }
+}
+$("main").addEventListener("click",e=>{
+  if(kind!=="inicio")return;
+  const c=e.target.closest("[data-pin]"); if(c){ openPin(pins[+c.dataset.pin]); return }
+  if(e.target.closest("#pinAdd")) addPinMenu(e);
+});
+function addPinMenu(e){
+  const r=e.target.closest("#pinAdd").getBoundingClientRect();
+  const opts=[{head:"Fixar na tela inicial"},
+    {label:"Vídeos do iPhone",icon:"&#xE714;",act:()=>togglePinIfNew({type:"galeria",kind:"video",label:"Vídeos"})},
+    {label:"Fotos do iPhone",icon:"&#xEB9F;",act:()=>togglePinIfNew({type:"galeria",kind:"foto",label:"Fotos"})},
+    {label:"Pasta do PC…",icon:"&#xED25;",act:async()=>{const p=await choosePc();if(p)togglePinIfNew({type:"pc",path:p,label:p.split("\\").filter(Boolean).pop()||p})}},
+    "-",
+    {label:"Pastas dos apps: abra a pasta em Arquivos e use o botão direito",icon:"&#xEC50;",act:()=>setKind("arquivos")}];
+  showMenu(r.left,r.bottom+4,opts);
+}
+function togglePinIfNew(p){ if(isPinned(p)) toast("Já está fixado"); else togglePin(p) }
+
+// =============================================================== atualização pronta (avisada pelo app)
+let updVersion=null;
+function showUpdate(v){
+  if(updVersion===v) return; updVersion=v;
+  const b=$("upd"); b.innerHTML=`<i class="i" style="font-size:10px">&#xE896;</i>Atualização ${esc(v)}`; b.classList.add("on");
+  toast(`Versão ${v} baixada — instala sozinha quando você fechar o app`);
+}
+$("upd").onclick=async()=>{
+  if(!host) return;
+  const ok=await ask({icon:"&#xE896;",title:`Atualizar para a versão ${updVersion}?`,text:"O app fecha, instala a versão nova e abre de novo em alguns segundos. Cópias em andamento terminam antes.",ok:"Atualizar agora"});
+  if(ok) host.postMessage("update-now");
+};
 
 // =============================================================== utilidades de diálogo
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2600)}
@@ -760,6 +873,31 @@ addEventListener("blur",hideMenu);
 $("main").addEventListener("contextmenu",e=>{
   e.preventDefault();
   const t=e.target.closest(".tile"), r=e.target.closest(".frow");
+  const pinItem=p=>({label:isPinned(p)?"Desafixar da tela inicial":"Fixar na tela inicial",icon:"&#xE718;",act:()=>togglePin(p)});
+  // tela inicial: cartão fixado
+  const card=e.target.closest("[data-pin]");
+  if(card&&kind==="inicio"){
+    const k=+card.dataset.pin, p=pins[k];
+    return showMenu(e.clientX,e.clientY,[{head:p.label},
+      {label:"Abrir",icon:"&#xE8B7;",act:()=>openPin(p)},
+      {label:"Renomear…",icon:"&#xE8AC;",act:async()=>{const n=await ask({icon:"&#xE8AC;",title:"Renomear cartão",ok:"Salvar",input:p.label});if(n){p.label=n;savePins()}}},
+      ...(k>0?[{label:"Mover para a esquerda",icon:"&#xE76B;",act:()=>{pins.splice(k-1,0,pins.splice(k,1)[0]);savePins()}}]:[]),
+      ...(k<pins.length-1?[{label:"Mover para a direita",icon:"&#xE76C;",act:()=>{pins.splice(k+1,0,pins.splice(k,1)[0]);savePins()}}]:[]),
+      "-",{label:"Desafixar",icon:"&#xE77A;",danger:true,act:()=>togglePin(p)}]);
+  }
+  // Arquivos, na lista de apps: fixar a pasta do app
+  const appRow=e.target.closest("[data-app]");
+  if(appRow&&kind==="arquivos"){
+    const a=fApps.find(x=>x.bundle===appRow.dataset.app);
+    return showMenu(e.clientX,e.clientY,[{head:a.name},{label:"Abrir",icon:"&#xE8B7;",act:()=>{fApp=a;openPath("")}},
+      pinItem({type:"app",bundle:a.bundle,appName:a.name,path:"",label:a.name})]);
+  }
+  // Pastas do iPhone (visão por pastas da galeria)
+  const fRow=e.target.closest("[data-f]");
+  if(fRow&&kind!=="arquivos"){
+    const f=fRow.dataset.f;
+    return showMenu(e.clientX,e.clientY,[{head:f},{label:"Abrir",icon:"&#xE8B7;",act:()=>{folder=f;render()}},pinItem({type:"pasta",folder:f,label:f})]);
+  }
   if(t){
     if(!sel.has(t.dataset.id)){sel.clear();sel.add(t.dataset.id);paintSel()}
     const ids=[...sel], its=lib.items.filter(i=>sel.has(i.id)), one=its.length===1?its[0]:null;
@@ -779,7 +917,8 @@ $("main").addEventListener("contextmenu",e=>{
     if(!fSel.has(r.dataset.n)){fSel.clear();fSel.add(r.dataset.n);render()}
     const names=[...fSel], its=fItems.filter(i=>fSel.has(i.name)), one=its.length===1?its[0]:null;
     const items=[{head:one?one.name:`${its.length} itens${sizeOf(its)?" · "+fmt(sizeOf(its)):""}`}];
-    if(one?.dir) items.push({label:"Abrir",icon:"&#xE8B7;",act:()=>openPath((fPath?fPath+"/":"")+one.name)},"-");
+    if(one?.dir){ const pth=(fPath?fPath+"/":"")+one.name;
+      items.push({label:"Abrir",icon:"&#xE8B7;",act:()=>openPath(pth)},pinItem({type:"app",bundle:fApp.bundle,appName:fApp.name,path:pth,label:one.name}),"-") }
     else if(one&&previewable(one.name)) items.push({label:"Pré-visualizar",icon:"&#xE890;",sub:"Espaço",act:()=>openViewer(fItems.filter(i=>!i.dir&&previewable(i.name)).map(fItem),"f:"+one.name)},"-");
     items.push(
       {label:"Exportar",icon:"&#xEDE1;",sub:destLabel(),act:()=>{fCopy(names);toast("Exportando…")}},
@@ -797,7 +936,13 @@ $("main").addEventListener("contextmenu",e=>{
   }
   // área vazia
   const items=[];
-  if(kind==="arquivos"&&fApp) items.push({label:"Nova pasta…",icon:"&#xE8F4;",act:()=>newFolderHere()});
+  if(kind==="arquivos"&&fApp) items.push({label:"Nova pasta…",icon:"&#xE8F4;",act:()=>newFolderHere()},
+    pinItem({type:"app",bundle:fApp.bundle,appName:fApp.name,path:fPath,label:fPath?fPath.split("/").pop():fApp.name}));
+  if(kind==="video"||kind==="foto"||kind==="all"){
+    if(folder) items.push(pinItem({type:"pasta",folder,label:folder}));
+    else items.push(pinItem({type:"galeria",kind,label:kind==="video"?"Vídeos":kind==="foto"?"Fotos":"Tudo"}));
+  }
+  if(kind==="inicio") items.push({label:"Fixar pasta…",icon:"&#xE718;",act:()=>addPinMenu({target:$("pinAdd")})});
   if(kind!=="arquivos") items.push({label:"Selecionar tudo",icon:"&#xE8B3;",sub:"Ctrl+A",act:()=>{visible().forEach(i=>sel.add(i.id));paintSel()}});
   items.push({label:"Atualizar",icon:"&#xE72C;",act:()=>$("refresh").click()});
   showMenu(e.clientX,e.clientY,items);
@@ -843,7 +988,7 @@ function buildStrip(){
   const s=$("vStrip");
   // miniaturas só existem para a galeria
   if(vList.length<2||vList[0].src!=="g"){ s.style.display="none"; s.innerHTML=""; return }
-  s.style.display=""; s.innerHTML=vList.map((it,k)=>`<img data-k="${k}" src="/api/miniatura?id=${it.id}" alt="">`).join("");
+  s.style.display=""; s.innerHTML=vList.map((it,k)=>`<img data-k="${k}" src="${thumbUrl(it)}" alt="">`).join("");
   s.onclick=e=>{const im=e.target.closest("[data-k]"); if(im){vIdx=+im.dataset.k; showV()}};
 }
 function paintStrip(){
@@ -861,7 +1006,7 @@ async function showV(){
   $("vCount").textContent=vList.length>1?`${vIdx+1} de ${vList.length}`:"";
   $("vPrev").style.display=$("vNext").style.display=vList.length>1?"":"none";
   paintStrip(); resetCtl();
-  const poster=it.src==="g"?`<img class="poster" src="/api/miniatura?id=${it.id}&grande=1" alt="">`:"";
+  const poster=it.src==="g"?`<img class="poster" src="${thumbUrl(it,true)}" alt="">`:"";
   const stage=$("vStage");
   const loading=(c,t)=>{ if(tok!==vToken)return; const p=t?c/t*100:0;
     stage.innerHTML=poster+`<div class="vload"><div class="ring" style="--p:${p}%"></div>Carregando do iPhone<small>${fmt(c)} de ${fmt(t)}</small></div>` };
@@ -882,7 +1027,7 @@ async function showV(){
     stage.innerHTML=`<video class="media" autoplay playsinline preload="auto" src="${mediaUrl(r.f)}" style="opacity:0"></video>`;
     const v=vVideo(); v.muted=vMuted; v.onerror=fail; v.onloadeddata=()=>v.style.opacity=1; wireVideo(v);
   } else {
-    const src=it.src==="g"&&/\.(heic|heif|dng|tiff?)$/i.test(it.name)?`/api/foto-hq?id=${it.id}`:mediaUrl(r.f);
+    const src=it.src==="g"&&/\.(heic|heif|dng|tiff?)$/i.test(it.name)?`/api/foto-hq?id=${it.id}&k=${mediaKey(it)}`:mediaUrl(r.f);
     stage.innerHTML=poster+`<img class="media" src="${src}" alt="" style="opacity:0">`;
     const im=stage.querySelector("img.media"); im.onerror=fail; im.onload=()=>{im.style.opacity=1; stage.querySelector(".poster")?.remove()};
   }
@@ -1047,6 +1192,7 @@ if(host){
     el.onmousedown=e=>{e.preventDefault();send("resize:"+d)}; document.body.appendChild(el);
   }
   host.addEventListener("message",e=>{
+    if(typeof e.data==="string"&&e.data.startsWith("update:")) showUpdate(e.data.slice(7));
     if(e.data==="maximized")document.body.classList.add("maxed");
     if(e.data==="normal")document.body.classList.remove("maxed");
   });
