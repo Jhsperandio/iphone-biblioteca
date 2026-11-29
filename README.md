@@ -58,7 +58,7 @@ Ao abrir, o app procura (em segundo plano) a release mais nova deste repositóri
 
 1. Faça as mudanças na `main`.
 2. No GitHub: **Releases → Draft a new release**, crie a tag no formato **`v1.4.0`** e clique em **Publish release** (ou `gh release create v1.4.0 --title "…" --notes "…"`).
-3. O robô ([`.github/workflows/release.yml`](.github/workflows/release.yml)) gera o `iPhoneBiblioteca-Setup.exe` com essa versão e anexa à release em ~1 minuto.
+3. O robô (`.github/workflows/release.yml`) gera o `iPhoneBiblioteca-Setup.exe` com essa versão e anexa à release em ~1 minuto. Sem o robô: ponha a versão no `versao.txt`, rode `.\build.ps1` e anexe `dist\iPhoneBiblioteca-Setup.exe` à release.
 4. Pronto: os apps instalados se atualizam na próxima vez que abrirem.
 
 ## Limitações
