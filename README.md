@@ -16,10 +16,12 @@ Aplicativo próprio (`iPhoneBiblioteca.exe`, com ícone próprio na barra de tar
 
 ## Instalar
 
-1. Baixe o `.zip` da [última release](../../releases/latest) e extraia.
-2. Dê dois cliques em **`Instalar iPhone Biblioteca.bat`**.
+1. Baixe **`iPhoneBiblioteca-Setup.exe`** da [última release](../../releases/latest).
+2. Dê dois cliques e clique em **Instalar**. A janela mostra o progresso de cada etapa; no fim, **Abrir o iPhone Biblioteca**.
 
-O instalador cuida de tudo e pula o que já estiver instalado:
+> Como o instalador não tem assinatura digital paga, o Windows pode mostrar *"O Windows protegeu o computador"*. Clique em **Mais informações → Executar assim mesmo**.
+
+O instalador cuida de tudo, pula o que já estiver instalado e serve também para **atualizar**:
 
 | Dependência | Para quê | Como é instalada |
 | --- | --- | --- |
@@ -28,7 +30,9 @@ O instalador cuida de tudo e pula o que já estiver instalado:
 | [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) | nome/modelo e arquivos dos apps | `pip`, num ambiente próprio em `%LOCALAPPDATA%\iPhoneBiblioteca` |
 | WebView2 (runtime + SDK) | janela do app | já vem no Windows 11; SDK oficial da Microsoft baixado do NuGet |
 
-Ao final, monta o aplicativo `iPhoneBiblioteca.exe` e cria o atalho **iPhone Biblioteca** na Área de Trabalho e no Menu Iniciar. Se alguma dependência sumir depois, o app a reinstala sozinho ao abrir.
+Ao final, monta o aplicativo `iPhoneBiblioteca.exe`, cria o atalho **iPhone Biblioteca** na Área de Trabalho e no Menu Iniciar e registra o app em **Configurações › Aplicativos** (de onde dá para desinstalar). Se alguma dependência sumir depois, o app a reinstala sozinho ao abrir.
+
+**Desinstalar:** Configurações › Aplicativos › iPhone Biblioteca › Desinstalar. Remove o app, os atalhos e os dados internos; os vídeos copiados para o PC ficam. Python e Dispositivos Apple continuam instalados (outros programas podem usar).
 
 ## Usar
 
@@ -58,6 +62,7 @@ Atalhos: clique seleciona · Shift+clique seleciona um intervalo · Ctrl+A selec
 | `ui.html` | interface |
 | `iPhoneBibliotecaApp.cs` | o aplicativo (`iPhoneBiblioteca.exe`): janela WinForms + WebView2 sem moldura, botões estilo Apple; sobe o serviço em segundo plano e o encerra ao fechar. Compilado pelo instalador com o compilador do .NET Framework que já vem no Windows |
 | `app.ico` | ícone |
-| `Instalar.ps1` | instalador e verificação das dependências |
+| `Instalar.ps1` | instala/verifica as dependências, monta o `.exe` e cria os atalhos |
+| `Setup.cs` + `build.ps1` | o instalador `iPhoneBiblioteca-Setup.exe` (um arquivo só, com o app embutido, janela de progresso e desinstalador). `build.ps1` gera em `dist\` |
 
 O serviço roda no Windows PowerShell 5.1 (já vem no Windows). Requer Windows 10 ou 11. `check.ps1` roda as checagens do projeto.
