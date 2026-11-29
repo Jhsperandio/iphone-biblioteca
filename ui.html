@@ -161,11 +161,19 @@ footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;di
 .vctl button:hover{background:#ffffff1a}
 .vctl svg{width:18px;height:18px;fill:#fff}
 .vtime{font:500 12px/1 var(--font);font-variant-numeric:tabular-nums;color:#ebebf5cc;min-width:38px;text-align:center}
-.vscrub{flex:1;height:28px;position:relative;cursor:pointer;display:flex;align-items:center}
+.vscrub{flex:1;height:32px;position:relative;cursor:pointer;display:flex;align-items:center;touch-action:none}
 .vscrub .track{position:relative;width:100%;height:4px;border-radius:2px;background:#ffffff3d;overflow:hidden;transition:height .15s}
 .vscrub:hover .track,.vscrub.drag .track{height:7px}
 .vscrub .buf{position:absolute;inset:0 auto 0 0;background:#ffffff40}
-.vscrub .fill{position:absolute;inset:0 auto 0 0;background:#fff}
+/* a barra anda por transform (GPU): lisa a 60 quadros por segundo */
+.vscrub .fill{position:absolute;inset:0;background:#fff;transform-origin:0 50%;transform:scaleX(0);will-change:transform}
+.vscrub .knob{position:absolute;top:50%;left:0;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 5px #0009;transform:scale(0);transition:transform .12s;pointer-events:none;will-change:left}
+.vscrub:hover .knob,.vscrub.drag .knob{transform:scale(1)}
+.vscrub.drag .knob{transform:scale(1.15)}
+.vtip{position:absolute;bottom:30px;left:0;transform:translateX(-50%);padding:4px 8px;border-radius:7px;background:rgba(28,28,30,.92);
+  box-shadow:0 2px 10px #0008;font:600 12px/1 var(--font);font-variant-numeric:tabular-nums;color:#fff;opacity:0;transition:opacity .12s;pointer-events:none;white-space:nowrap}
+.vscrub:hover .vtip,.vscrub.drag .vtip{opacity:1}
 /* tira de miniaturas */
 .vstrip{display:flex;gap:2px;height:40px;align-items:center;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:0 2px}
 .vstrip::-webkit-scrollbar{display:none}
@@ -233,6 +241,59 @@ footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;di
 .sheet{background:var(--bg);border-radius:16px;overflow:hidden;width:min(720px,92vw);box-shadow:0 20px 60px #000}
 .sheet img{width:100%;max-height:60vh;object-fit:contain;background:#000;display:block}
 .sheet .block{margin:14px;border-radius:10px}
+/* ================= modo compacto (padrão): menos espaço, mesma clareza ================= */
+:root{--tile:100px}
+body{font-size:13px}
+header{padding:6px 12px;gap:8px}
+header .nav{gap:6px}
+.seg button{height:24px;padding:0 9px}
+.seg button i{font-size:13px}
+.icon-btn{width:26px;height:26px;border-radius:7px}
+.pill{height:20px;padding:0 9px;font-size:11px}
+main{padding:0 14px 14px}
+.title{padding:12px 0 6px;gap:10px}
+.title h1{font-size:20px}
+.title p{font-size:12px;margin-top:1px}
+.link{font-size:12px}
+.cap{margin:12px 2px 6px;font-size:10.5px}
+.block{border-radius:10px}
+.row{min-height:36px;padding:0 12px;gap:10px}
+.row+.row::before{left:44px}
+.row.frow::before{left:74px!important}
+.sq{width:22px;height:22px;border-radius:6px}
+.sq .i{font-size:12px!important}
+.fchk{width:18px;height:18px}
+.grid{gap:2px;border-radius:10px}
+.tile .badge{left:5px;right:5px;bottom:4px;font-size:10px}
+.tile .chk{width:20px;height:20px;top:5px;right:5px}
+.tile .done{top:5px;left:5px;height:16px;font-size:9px}
+footer{padding:7px 14px 9px;gap:7px}
+.foot{gap:10px;flex-wrap:wrap}
+.dest{gap:8px}
+.dest .path{font-size:11.5px}
+.primary{height:30px;padding:0 16px;border-radius:15px;font-size:13px}
+.secondary{height:26px;padding:0 11px;border-radius:13px;font-size:12px}
+.seg.small button{height:21px;padding:0 8px;font-size:11.5px}
+.xfer .row{min-height:40px}
+.xfer-list{max-height:130px}
+.empty{padding:36px 16px}
+.empty .big{font-size:36px;margin-bottom:10px}
+.empty h2{font-size:15px}
+.steps{margin-top:12px}
+.vctl{height:40px}
+.vstrip{height:36px}.vstrip img{width:22px;height:32px}.vstrip img.cur{width:40px;height:36px}
+.vtools .vbtn{width:40px;height:40px}
+.vtopbar{height:50px}
+/* janela estreita: some o que é secundário */
+@media (max-width:820px){
+  #zoom{display:none}
+  .dest>div>div:first-child{display:none}
+  .title p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:640px){
+  #org{display:none}
+  .pill span:last-child{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+}
 </style>
 </head>
 <body>
@@ -245,7 +306,7 @@ footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;di
         <button class="x" data-w="max" title="Maximizar">+</button>
       </div>
       <button class="icon-btn" id="refresh" title="Ler o iPhone de novo"><i class="i">&#xE72C;</i></button>
-      <input type="range" id="zoom" min="90" max="240" value="132" title="Tamanho das miniaturas" style="width:80px;accent-color:#aeaeb2">
+      <input type="range" id="zoom" min="72" max="220" value="100" title="Tamanho das miniaturas" style="width:80px;accent-color:#aeaeb2">
     </div>
     <div class="nav">
       <div class="seg" id="kind">
@@ -304,9 +365,12 @@ footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;di
   </div>
   <div class="vchrome vbottom" id="vBottom">
     <div class="vctl" id="vCtl">
+      <button id="vBack" title="Voltar 10 s (J)"></button>
       <button id="vPlay" title="Reproduzir/pausar (Espaço)"></button>
+      <button id="vFwd" title="Avançar 10 s (L)"></button>
       <span class="vtime" id="vCur">0:00</span>
-      <div class="vscrub" id="vScrub"><div class="track"><div class="buf" id="vBuf"></div><div class="fill" id="vFill"></div></div></div>
+      <div class="vscrub" id="vScrub"><div class="track"><div class="buf" id="vBuf"></div><div class="fill" id="vFill"></div></div>
+        <div class="knob" id="vKnob"></div><div class="vtip" id="vTip">0:00</div></div>
       <span class="vtime" id="vLeft">-0:00</span>
       <button id="vMute" title="Som (M)"></button>
     </div>
@@ -824,25 +888,74 @@ async function showV(){
   }
 }
 
-// ---------- controles do vídeo
-function resetCtl(){ $("vPlay").innerHTML=SVG.play; $("vMute").innerHTML=vMuted?SVG.mute:SVG.vol; $("vCur").textContent="0:00"; $("vLeft").textContent="-0:00"; $("vFill").style.width=$("vBuf").style.width="0%" }
+// ---------- controles do vídeo (navegação fluida)
+// Arrastar: a barra e o tempo seguem o mouse na hora; o vídeo recebe UM pulo por vez e, quando termina de
+// decodificar, vai direto para a posição mais recente do mouse (sem fila de pulos atrasados). Pausa enquanto
+// arrasta e volta a tocar ao soltar, como no iPhone.
+SVG.back='<svg viewBox="0 0 24 24"><path d="M12 4.5a7.5 7.5 0 1 1-7.4 8.7 1 1 0 0 1 2-.3A5.5 5.5 0 1 0 12 6.5H9.9l1.3 1.3a1 1 0 1 1-1.4 1.4l-3-3a1 1 0 0 1 0-1.4l3-3a1 1 0 0 1 1.4 1.4L9.9 4.5H12z"/><text x="12.2" y="16.3" font-size="6.4" font-weight="700" text-anchor="middle" font-family="Segoe UI,sans-serif">10</text></svg>';
+SVG.fwd='<svg viewBox="0 0 24 24"><path d="M12 4.5a7.5 7.5 0 1 0 7.4 8.7 1 1 0 0 0-2-.3A5.5 5.5 0 1 1 12 6.5h2.1l-1.3 1.3a1 1 0 1 0 1.4 1.4l3-3a1 1 0 0 0 0-1.4l-3-3a1 1 0 0 0-1.4 1.4l1.3 1.3H12z"/><text x="11.8" y="16.3" font-size="6.4" font-weight="700" text-anchor="middle" font-family="Segoe UI,sans-serif">10</text></svg>';
+$("vBack").innerHTML=SVG.back; $("vFwd").innerHTML=SVG.fwd;
+const scrub={on:false,resume:false,target:null,busy:false};
+let barRaf=0;
+function paintBar(t,d){
+  const f=d?Math.min(1,Math.max(0,t/d)):0;
+  $("vFill").style.transform=`scaleX(${f})`; $("vKnob").style.left=(f*100)+"%";
+  $("vCur").textContent=tfmt(t); $("vLeft").textContent="-"+tfmt((d||0)-t);
+}
+function resetCtl(){
+  cancelAnimationFrame(barRaf); Object.assign(scrub,{on:false,resume:false,target:null,busy:false});
+  $("vPlay").innerHTML=SVG.play; $("vMute").innerHTML=vMuted?SVG.mute:SVG.vol; $("vBuf").style.width="0%"; paintBar(0,0);
+}
+// durante a reprodução a barra anda a cada quadro (o "timeupdate" do vídeo só vem ~4 vezes por segundo)
+function barLoop(){ const v=vVideo(); if(v&&!scrub.on&&scrub.target===null) paintBar(v.currentTime,v.duration||0); if(v&&!v.paused) barRaf=requestAnimationFrame(barLoop) }
+function seekTo(t){
+  const v=vVideo(); if(!v||!v.duration) return;
+  t=Math.min(v.duration,Math.max(0,t)); scrub.target=t; paintBar(t,v.duration);
+  if(scrub.busy) return;                     // já tem um pulo em andamento: ao terminar ele vem para cá
+  scrub.busy=true; v.currentTime=t;
+}
+function seekBy(s){ const v=vVideo(); if(!v)return; seekTo((scrub.target??v.currentTime)+s); $("viewer").classList.remove("bare"); autoHide() }
 function wireVideo(v){
-  const upd=()=>{ const d=v.duration||0; $("vFill").style.width=(d?v.currentTime/d*100:0)+"%"; $("vCur").textContent=tfmt(v.currentTime); $("vLeft").textContent="-"+tfmt(d-v.currentTime) };
-  v.ontimeupdate=upd; v.ondurationchange=upd;
+  v.ondurationchange=v.onloadedmetadata=()=>paintBar(v.currentTime,v.duration||0);
+  v.ontimeupdate=()=>{ if(v.paused&&!scrub.on&&scrub.target===null) paintBar(v.currentTime,v.duration||0) };
+  v.onseeked=()=>{
+    scrub.busy=false;
+    const t=scrub.target;
+    if(t!==null&&Math.abs(v.currentTime-t)>0.04){ scrub.busy=true; v.currentTime=t; return }   // o mouse andou: segue
+    if(!scrub.on){ scrub.target=null; paintBar(v.currentTime,v.duration||0); if(scrub.resume){ scrub.resume=false; v.play() } }
+  };
   v.onprogress=()=>{ if(v.buffered.length&&v.duration) $("vBuf").style.width=(v.buffered.end(v.buffered.length-1)/v.duration*100)+"%" };
-  v.onplay=()=>{ $("vPlay").innerHTML=SVG.pause; autoHide() };
-  v.onpause=()=>{ $("vPlay").innerHTML=SVG.play; $("viewer").classList.remove("bare"); clearTimeout(vHideT) };
+  v.onplay=()=>{ $("vPlay").innerHTML=SVG.pause; cancelAnimationFrame(barRaf); barRaf=requestAnimationFrame(barLoop); autoHide() };
+  v.onpause=()=>{ $("vPlay").innerHTML=SVG.play; cancelAnimationFrame(barRaf); if(!scrub.on){ $("viewer").classList.remove("bare"); clearTimeout(vHideT) } };
   v.onended=()=>{ $("vPlay").innerHTML=SVG.play; $("viewer").classList.remove("bare") };
   v.onvolumechange=()=>{ $("vMute").innerHTML=v.muted?SVG.mute:SVG.vol };
 }
 function togglePlay(){ const v=vVideo(); if(v){ v.paused||v.ended?v.play():v.pause() } }
 $("vPlay").onclick=togglePlay;
+$("vBack").onclick=()=>seekBy(-10); $("vFwd").onclick=()=>seekBy(10);
 $("vMute").onclick=()=>{ vMuted=!vMuted; const v=vVideo(); if(v)v.muted=vMuted; $("vMute").innerHTML=vMuted?SVG.mute:SVG.vol };
-(()=>{ const sc=$("vScrub");
-  const seek=e=>{ const v=vVideo(); if(!v||!v.duration)return; const r=sc.getBoundingClientRect(); v.currentTime=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*v.duration };
-  sc.onpointerdown=e=>{ sc.setPointerCapture(e.pointerId); sc.classList.add("drag"); seek(e) };
-  sc.onpointermove=e=>{ if(sc.classList.contains("drag")) seek(e) };
-  sc.onpointerup=e=>{ sc.classList.remove("drag") };
+(()=>{ const sc=$("vScrub"), tip=$("vTip"); let pend=null, mvRaf=0;
+  const frac=e=>{ const r=sc.getBoundingClientRect(); return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)) };
+  const showTip=f=>{ const v=vVideo(); tip.style.left=(f*100)+"%"; tip.textContent=tfmt(f*(v?.duration||0)) };
+  sc.onpointerdown=e=>{
+    const v=vVideo(); if(e.button!==0||!v||!v.duration) return;
+    e.preventDefault(); sc.setPointerCapture(e.pointerId); sc.classList.add("drag");
+    scrub.on=true; scrub.resume=scrub.resume||(!v.paused&&!v.ended); v.pause(); clearTimeout(vHideT);
+    const f=frac(e); showTip(f); seekTo(f*v.duration);
+  };
+  sc.onpointermove=e=>{
+    const f=frac(e); showTip(f);
+    if(!scrub.on) return;
+    pend=f; if(!mvRaf) mvRaf=requestAnimationFrame(()=>{ mvRaf=0; const v=vVideo(); if(v&&pend!==null) seekTo(pend*v.duration) });
+  };
+  const end=e=>{
+    if(!scrub.on) return;
+    scrub.on=false; sc.classList.remove("drag");
+    const v=vVideo(); if(!v) return;
+    seekTo(frac(e)*v.duration);
+    if(!scrub.busy){ scrub.target=null; if(scrub.resume){ scrub.resume=false; v.play() } }
+  };
+  sc.onpointerup=end; sc.onpointercancel=end;
 })();
 // como no iPhone: tocando na mídia as barras somem/voltam; enquanto o vídeo toca, somem sozinhas
 function autoHide(){ clearTimeout(vHideT); const v=vVideo(); if(v&&!v.paused) vHideT=setTimeout(()=>{ if(!$("vInfo").classList.contains("on")&&!$("menu").classList.contains("on")) $("viewer").classList.add("bare") },2800) }
@@ -897,7 +1010,11 @@ document.addEventListener("keydown",e=>{
   if($("menu").classList.contains("on")&&e.key==="Escape"){ hideMenu(); e.stopImmediatePropagation(); return }
   if($("viewer").classList.contains("on")){
     if(e.key==="Escape"){ if($("vInfo").classList.contains("on")) $("vInfo").classList.remove("on"); else closeViewer() }
+    // vídeo: ←/→ voltam/avançam 5 s, J/L 10 s, , e . um quadro (pausado); Shift+←/→ trocam de item
+    else if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&vVideo()&&!e.shiftKey){ seekBy(e.key==="ArrowLeft"?-5:5) }
     else if(e.key==="ArrowLeft"){stepV(-1)} else if(e.key==="ArrowRight"){stepV(1)}
+    else if((e.key==="j"||e.key==="J")&&vVideo()){ seekBy(-10) } else if((e.key==="l"||e.key==="L")&&vVideo()){ seekBy(10) }
+    else if((e.key===","||e.key===".")&&vVideo()){ const v=vVideo(); v.pause(); seekTo((scrub.target??v.currentTime)+(e.key===","?-1:1)/30) }
     else if(e.key===" "){ if(vVideo()) togglePlay(); else closeViewer() }
     else if(e.key==="i"||e.key==="I"){ $("vInfoBtn").click() }
     else if(e.key==="m"||e.key==="M"){ $("vMute").click() }
