@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone Biblioteca</title>
+<style>
+:root{
+  --bg:#1c1c1e; --block:#2c2c2e; --sep:#3a3a3c; --fill:#3a3a3c; --fill2:#48484a;
+  --text:#f2f2f7; --muted:#8e8e93; --blue:#0a84ff; --blue-h:#409cff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a;
+  --r:12px; --font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --icons:"Segoe Fluent Icons","Segoe MDL2 Assets";
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.4 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+.i{font-family:var(--icons);font-style:normal;font-size:14px;line-height:1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+
+/* layout */
+.app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #2a2a2c;background:#19191b}
+header .l,header .r{display:flex;align-items:center;gap:8px}
+header .r{justify-content:flex-end}
+header .nav{display:flex;gap:8px}
+.grow{flex:1}
+/* botões da janela (estilo Apple) — só aparecem dentro do app */
+.lights{display:none;gap:8px;align-items:center;margin-right:10px}
+.inapp .lights{display:flex}
+.lights button{width:12px;height:12px;border-radius:50%;padding:0;display:grid;place-items:center;font:700 9px/1 var(--font);color:transparent;box-shadow:inset 0 0 0 .5px #0003}
+.lights .c{background:#ff5f57}.lights .m{background:#febc2e}.lights .x{background:#28c840}
+.lights:hover .c{color:#4d0000}.lights:hover .m{color:#5c3a00}.lights:hover .x{color:#0a4d00}
+.blurred .lights button{background:#48484a}
+.edge{position:fixed;z-index:20;display:none}.inapp .edge{display:block}
+.edge.n{top:0;left:6px;right:6px;height:4px;cursor:n-resize}.edge.s{bottom:0;left:6px;right:6px;height:5px;cursor:s-resize}
+.edge.w{left:0;top:6px;bottom:6px;width:5px;cursor:w-resize}.edge.e{right:0;top:6px;bottom:6px;width:5px;cursor:e-resize}
+.edge.nw{left:0;top:0;width:8px;height:8px;cursor:nw-resize}.edge.ne{right:0;top:0;width:8px;height:8px;cursor:ne-resize}
+.edge.sw{left:0;bottom:0;width:8px;height:8px;cursor:sw-resize}.edge.se{right:0;bottom:0;width:10px;height:10px;cursor:se-resize}
+.maxed .edge{display:none}
+main{overflow-y:auto;padding:4px 20px 24px;scrollbar-width:thin;scrollbar-color:var(--fill) transparent}
+
+/* segmentos */
+.seg{display:inline-flex;background:#141416;border-radius:9px;padding:2px;gap:2px}
+.seg button{height:26px;padding:0 12px;border-radius:7px;color:#aeaeb2;display:flex;align-items:center;gap:6px;font-size:13px}
+.seg button:hover{background:var(--fill)}
+.seg button.on{background:#636366;color:#fff}
+.seg.small button{height:22px;padding:0 10px;font-size:12px}
+
+/* status */
+.pill{display:flex;align-items:center;gap:6px;height:22px;padding:0 10px;border-radius:11px;background:#3a1715;font-size:12px;font-weight:600;color:var(--red)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:#0f3a1c;color:var(--green)}
+.seg button i{font-size:14px}
+.icon-btn{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#aeaeb2}
+.icon-btn:hover{background:var(--block);color:var(--text)}
+
+/* título */
+.title{padding:18px 0 14px;display:flex;align-items:flex-end;gap:12px}
+.title h1{font-size:26px;font-weight:700;letter-spacing:-.2px}
+.title p{color:var(--muted);font-size:13px;margin-top:2px}
+.link{color:var(--blue);font-size:13px}
+.link:hover{color:var(--blue-h)}
+
+/* grupos */
+.cap{color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin:18px 4px 8px;display:flex;align-items:center}
+.cap .link{text-transform:none;letter-spacing:0;font-weight:400;font-size:12px;margin-left:auto;opacity:0;transition:opacity .15s}
+.day:hover .cap .link{opacity:1}
+.block{background:var(--block);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:44px;position:relative}
+.row+.row::before{content:"";position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep)}
+.row.click{cursor:pointer}.row.click:hover{background:#323234}
+.sq{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none}
+.row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .val{color:var(--muted);white-space:nowrap;font-size:13px}
+.chev{color:#636366;font-size:11px}
+
+/* grade */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,132px),1fr));gap:3px;border-radius:var(--r);overflow:hidden}
+.tile{position:relative;aspect-ratio:1;background:var(--block);cursor:pointer;overflow:hidden}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s,transform .15s}
+.tile img.ok{opacity:1}
+.tile .ph{position:absolute;inset:0;display:grid;place-items:center;color:#636366;font-size:22px}
+.tile:hover img{transform:scale(1.03)}
+.tile .badge{position:absolute;left:6px;bottom:6px;right:6px;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000a}
+.tile .badge .sz{margin-left:auto;font-weight:500;opacity:.9}
+.tile .shade{position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,#0009);pointer-events:none}
+.tile .chk{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:1.5px solid #fffc;background:#0003;display:grid;place-items:center;opacity:0;transition:opacity .12s}
+.tile:hover .chk{opacity:1}
+.tile.sel .chk{opacity:1;background:var(--blue);border-color:#fff}
+.tile.sel .chk::after{content:"\E73E";font-family:var(--icons);font-size:11px;color:#fff}
+.tile.sel::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--blue);background:#0a84ff1f}
+.tile .done{position:absolute;top:6px;left:6px;height:18px;padding:0 6px;border-radius:9px;background:#000a;color:var(--green);font-size:10px;font-weight:600;display:flex;align-items:center;gap:3px;backdrop-filter:blur(6px)}
+
+/* rodapé */
+footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;display:grid;gap:10px}
+.foot{display:flex;align-items:center;gap:12px}
+.dest{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.dest .path{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.primary{height:34px;padding:0 20px;border-radius:17px;background:var(--blue);color:#fff;font-weight:600;white-space:nowrap}
+.primary:hover{background:var(--blue-h)}
+.primary:disabled{background:var(--fill);color:#7c7c80;cursor:default}
+.secondary{height:30px;padding:0 14px;border-radius:15px;background:var(--fill);color:var(--blue);font-size:13px}
+.secondary:hover{background:var(--fill2)}
+
+/* transferências */
+.xfer .row{min-height:48px}
+.bar{height:4px;border-radius:2px;background:var(--fill);overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .3s}
+.xfer .ok .bar i{background:var(--green)} .xfer .err .bar i{background:var(--red)}
+.xfer-list{max-height:168px;overflow-y:auto}
+.pill{cursor:pointer;white-space:nowrap}
+
+/* menu do botão direito (estilo macOS) */
+.menu{position:fixed;z-index:30;min-width:230px;padding:5px;border-radius:9px;background:#2b2b2dee;backdrop-filter:blur(20px);
+  box-shadow:0 0 0 .5px #ffffff26,0 10px 30px #0009;display:none;font-size:13px}
+.menu.on{display:block}
+.menu button{display:flex;align-items:center;gap:9px;width:100%;height:26px;padding:0 9px;border-radius:5px;text-align:left;color:var(--text)}
+.menu button i{width:16px;text-align:center;color:#aeaeb2;font-size:13px}
+.menu button:hover{background:var(--blue);color:#fff}.menu button:hover i{color:#fff}
+.menu button.danger{color:#ff6961}.menu button.danger i{color:#ff6961}
+.menu button.danger:hover{background:var(--red);color:#fff}.menu button.danger:hover i{color:#fff}
+.menu button .sub{margin-left:auto;color:var(--muted);font-size:11px}.menu button:hover .sub{color:#fffc}
+.menu hr{border:0;height:1px;background:#ffffff1f;margin:5px 9px}
+.menu .head{padding:4px 9px 6px;color:var(--muted);font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+
+/* visualizador — estilo app Fotos do iPhone */
+.viewer{position:fixed;inset:0;z-index:25;background:#000;display:none;color:#fff;user-select:none;
+  --glass:rgba(40,40,42,.62);--glass-b:rgba(255,255,255,.08)}
+.viewer.on{display:block}
+.vstage{position:absolute;inset:0;overflow:hidden;display:grid;place-items:center}
+.vstage>.media{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:transparent;transition:opacity .2s}
+.vstage .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:blur(24px) brightness(.4);transform:scale(1.08)}
+.vload{position:relative;text-align:center;color:#ddd;font-size:14px}
+.vload .ring{width:34px;height:34px;margin:0 auto 12px;border-radius:50%;background:conic-gradient(#fff var(--p,0%),#ffffff2a 0);
+  -webkit-mask:radial-gradient(circle,transparent 12px,#000 13px);mask:radial-gradient(circle,transparent 12px,#000 13px)}
+.vload small{display:block;color:#999;font-size:12px;margin-top:4px}
+
+/* barras (somem com um clique na mídia, como no iPhone) */
+.vchrome{position:absolute;left:0;right:0;z-index:2;transition:opacity .25s,transform .25s}
+.viewer.bare .vchrome{opacity:0;pointer-events:none}
+.viewer.bare .vtopbar{transform:translateY(-8px)}.viewer.bare .vbottom{transform:translateY(8px)}
+.vtopbar{top:0;height:58px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 10px;
+  background:linear-gradient(#000c,#0000)}
+.vtitle{text-align:center;line-height:1.2}
+.vtitle b{display:block;font-size:15px;font-weight:600}
+.vtitle span{font-size:12px;color:#ebebf599}
+.vright{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.vbtn{height:34px;min-width:34px;padding:0 10px;border-radius:17px;display:flex;align-items:center;justify-content:center;gap:4px;
+  color:#fff;background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);box-shadow:inset 0 0 0 .5px var(--glass-b);font-size:15px}
+.vbtn:hover{background:rgba(70,70,74,.7)}
+.vbtn svg{width:18px;height:18px;fill:currentColor}
+.vbtn.back{padding:0 12px 0 8px;font-size:15px}
+.vcount{font-size:12px;color:#ebebf599;margin-right:4px}
+
+.vbottom{bottom:0;padding:0 16px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(#0000,#000b)}
+/* cápsula de controles do vídeo */
+.vctl{display:none;align-items:center;gap:10px;width:min(620px,100%);height:44px;padding:0 8px 0 6px;border-radius:22px;
+  background:var(--glass);backdrop-filter:blur(24px) saturate(1.6);box-shadow:inset 0 0 0 .5px var(--glass-b)}
+.viewer.isvideo .vctl{display:flex}
+.vctl button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.vctl button:hover{background:#ffffff1a}
+.vctl svg{width:18px;height:18px;fill:#fff}
+.vtime{font:500 12px/1 var(--font);font-variant-numeric:tabular-nums;color:#ebebf5cc;min-width:38px;text-align:center}
+.vscrub{flex:1;height:28px;position:relative;cursor:pointer;display:flex;align-items:center}
+.vscrub .track{position:relative;width:100%;height:4px;border-radius:2px;background:#ffffff3d;overflow:hidden;transition:height .15s}
+.vscrub:hover .track,.vscrub.drag .track{height:7px}
+.vscrub .buf{position:absolute;inset:0 auto 0 0;background:#ffffff40}
+.vscrub .fill{position:absolute;inset:0 auto 0 0;background:#fff}
+/* tira de miniaturas */
+.vstrip{display:flex;gap:2px;height:40px;align-items:center;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:0 2px}
+.vstrip::-webkit-scrollbar{display:none}
+.vstrip img{width:26px;height:36px;object-fit:cover;border-radius:3px;opacity:.55;box-shadow:0 1px 4px #0009;cursor:pointer;transition:all .2s;flex:none;background:#222}
+.vstrip img:hover{opacity:.85}
+.vstrip img.cur{width:46px;height:40px;opacity:1;margin:0 4px}
+/* barra de ferramentas */
+.vtools{display:flex;justify-content:space-between;align-items:center;width:min(620px,100%)}
+.vtools .vbtn{width:44px;height:44px;border-radius:22px;padding:0}
+.vtools .vbtn svg{width:20px;height:20px}
+.vtools .vbtn.danger{color:#ff453a}
+/* setas laterais (computador) */
+.varrow{position:absolute;top:50%;z-index:2;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;background:var(--glass);
+  backdrop-filter:blur(20px);color:#fff;display:grid;place-items:center;opacity:0;transition:opacity .2s}
+.viewer:hover .varrow{opacity:.9}.viewer.bare .varrow{opacity:0!important}
+.varrow:hover{background:rgba(70,70,74,.8)}.varrow svg{width:16px;height:16px;fill:#fff}
+.varrow.l{left:14px}.varrow.r{right:14px}
+/* painel de informações (ⓘ) */
+.vinfo{position:absolute;z-index:3;left:50%;bottom:118px;transform:translate(-50%,10px);width:min(360px,calc(100% - 32px));border-radius:14px;
+  background:rgba(36,36,38,.93);backdrop-filter:blur(30px) saturate(1.6);box-shadow:0 10px 40px #0008,inset 0 0 0 .5px var(--glass-b);
+  opacity:0;pointer-events:none;transition:all .2s;overflow:hidden}
+.vinfo.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.vinfo .hd{padding:14px 16px 10px;border-bottom:.5px solid #ffffff1f}
+.vinfo .hd b{display:block;font-size:15px}.vinfo .hd span{font-size:12px;color:#ebebf599}
+.vinfo .rw{display:flex;justify-content:space-between;gap:12px;padding:9px 16px;font-size:13px}
+.vinfo .rw+.rw{border-top:.5px solid #ffffff14}
+.vinfo .rw span:first-child{color:#ebebf599}
+.vinfo .rw span:last-child{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* folhas (confirmar / mover) */
+.sheetbg{position:fixed;inset:0;z-index:35;background:#0008;display:none;place-items:center;backdrop-filter:blur(4px)}
+.sheetbg.on{display:grid}
+.dlg{width:min(420px,92vw);background:#2c2c2e;border-radius:14px;box-shadow:0 0 0 .5px #ffffff26,0 20px 60px #000a;padding:20px;text-align:center}
+.dlg .ic{width:52px;height:52px;margin:0 auto 12px;border-radius:12px;display:grid;place-items:center;font-size:24px;color:#fff}
+.dlg h3{font-size:15px;margin-bottom:6px}
+.dlg p{color:var(--muted);font-size:13px;margin-bottom:16px}
+.dlg .btns{display:flex;gap:8px}.dlg .btns button{flex:1;height:32px;border-radius:8px;background:var(--fill);font-weight:500}
+.dlg .btns button:hover{background:var(--fill2)}
+.dlg .btns .go{background:var(--blue);color:#fff}.dlg .btns .go:hover{background:var(--blue-h)}
+.dlg .btns .red{background:var(--red);color:#fff}.dlg .btns .red:hover{background:#ff6961}
+.dirlist{max-height:300px;overflow-y:auto;text-align:left;background:#1c1c1e;border-radius:8px;margin-bottom:12px;padding:4px}
+.dirlist div{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:6px;cursor:pointer;font-size:13px}
+.dirlist div:hover{background:#3a3a3c}.dirlist div.on{background:var(--blue);color:#fff}
+.dirlist i{color:var(--blue)}.dirlist div.on i{color:#fff}
+.dlg input{width:100%;height:30px;border-radius:7px;border:1px solid var(--sep);background:#1c1c1e;color:var(--text);padding:0 10px;font:inherit;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:40;background:#2c2c2e;padding:9px 16px;border-radius:10px;box-shadow:0 8px 30px #0009;font-size:13px;display:none}
+.toast.on{display:block}
+.row.frow::before{left:84px!important}
+.fchk{width:20px;height:20px;border-radius:50%;border:1.5px solid #636366;flex:none;display:grid;place-items:center}
+.fsel .fchk{background:var(--blue);border-color:var(--blue)}
+.fsel .fchk::after{content:"\E73E";font-family:var(--icons);font-size:10px;color:#fff}
+.row.fsel{background:#0a84ff1a}
+
+/* vazio */
+.empty{display:grid;place-items:center;text-align:center;padding:70px 20px;color:var(--muted)}
+.empty .big{font-size:44px;color:#48484a;margin-bottom:14px}
+.empty h2{color:var(--text);font-size:17px;font-weight:600;margin-bottom:6px}
+.steps{margin:18px auto 0;max-width:380px;text-align:left}
+.spin{width:22px;height:22px;border:2.5px solid var(--fill);border-top-color:var(--blue);border-radius:50%;animation:s 0.8s linear infinite;margin:0 auto 14px}
+@keyframes s{to{transform:rotate(360deg)}}
+
+/* prévia */
+.modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:5;backdrop-filter:blur(8px)}
+.modal.on{display:grid}
+.sheet{background:var(--bg);border-radius:16px;overflow:hidden;width:min(720px,92vw);box-shadow:0 20px 60px #000}
+.sheet img{width:100%;max-height:60vh;object-fit:contain;background:#000;display:block}
+.sheet .block{margin:14px;border-radius:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="l">
+      <div class="lights" id="lights">
+        <button class="c" data-w="close" title="Fechar">×</button>
+        <button class="m" data-w="min" title="Minimizar">−</button>
+        <button class="x" data-w="max" title="Maximizar">+</button>
+      </div>
+      <button class="icon-btn" id="refresh" title="Ler o iPhone de novo"><i class="i">&#xE72C;</i></button>
+      <input type="range" id="zoom" min="90" max="240" value="132" title="Tamanho das miniaturas" style="width:80px;accent-color:#aeaeb2">
+    </div>
+    <div class="nav">
+      <div class="seg" id="kind">
+        <button data-k="video" class="on" title="Vídeos"><i class="i">&#xE714;</i></button>
+        <button data-k="foto" title="Fotos"><i class="i">&#xEB9F;</i></button>
+        <button data-k="all" title="Tudo"><i class="i">&#xE80A;</i></button>
+        <button data-k="arquivos" title="Arquivos (app Arquivos do iPhone)"><i class="i">&#xEC50;</i></button>
+      </div>
+      <div class="seg" id="view">
+        <button data-v="data" class="on" title="Por data"><i class="i">&#xE787;</i></button>
+        <button data-v="pastas" title="Pastas do iPhone"><i class="i">&#xE8B7;</i></button>
+      </div>
+    </div>
+    <div class="r"><div class="pill" id="status"><span class="dot"></span><span>Procurando…</span></div></div>
+  </header>
+
+  <main id="main"></main>
+
+  <footer id="footer">
+    <div class="block xfer" id="xfer" style="display:none">
+      <div class="row"><span class="name" id="xferTitle" style="font-weight:600">Copiando</span>
+        <button class="link" id="cancel">Cancelar</button>
+        <button class="link" id="clear" style="display:none">Limpar</button></div>
+      <div class="xfer-list" id="xferList"></div>
+    </div>
+    <div class="foot">
+      <div class="dest">
+        <span class="sq" style="background:var(--blue)"><i class="i" style="font-size:13px">&#xE8B7;</i></span>
+        <div style="min-width:0">
+          <div style="font-size:13px">Salvar em</div>
+          <div class="path" id="destPath" title="">…</div>
+        </div>
+        <button class="secondary" id="chooseDest">Alterar</button>
+        <button class="secondary" id="openDest" title="Abrir a pasta no Explorador"><i class="i" style="font-size:12px">&#xED25;</i></button>
+      </div>
+      <div class="seg small" id="org">
+        <button data-o="mes" class="on">Por mês</button>
+        <button data-o="dia">Por dia</button>
+        <button data-o="nenhum">Tudo junto</button>
+      </div>
+      <button class="primary" id="copy" disabled>Selecione vídeos</button>
+    </div>
+  </footer>
+</div>
+
+<div class="menu" id="menu"></div>
+<div class="viewer" id="viewer">
+  <div class="vstage" id="vStage"></div>
+  <button class="varrow l" id="vPrev" title="Anterior (←)"><svg viewBox="0 0 24 24"><path d="M15.4 4.6a1.2 1.2 0 0 1 0 1.7L9.7 12l5.7 5.7a1.2 1.2 0 1 1-1.7 1.7l-6.5-6.5a1.2 1.2 0 0 1 0-1.8l6.5-6.5a1.2 1.2 0 0 1 1.7 0z"/></svg></button>
+  <button class="varrow r" id="vNext" title="Próximo (→)"><svg viewBox="0 0 24 24"><path d="M8.6 4.6a1.2 1.2 0 0 0 0 1.7l5.7 5.7-5.7 5.7a1.2 1.2 0 1 0 1.7 1.7l6.5-6.5a1.2 1.2 0 0 0 0-1.8l-6.5-6.5a1.2 1.2 0 0 0-1.7 0z"/></svg></button>
+  <div class="vchrome vtopbar" id="vTop">
+    <div><button class="vbtn back" id="vClose" title="Voltar (Esc)"><svg viewBox="0 0 24 24"><path d="M15.4 4.6a1.2 1.2 0 0 1 0 1.7L9.7 12l5.7 5.7a1.2 1.2 0 1 1-1.7 1.7l-6.5-6.5a1.2 1.2 0 0 1 0-1.8l6.5-6.5a1.2 1.2 0 0 1 1.7 0z"/></svg>Voltar</button></div>
+    <div class="vtitle"><b id="vDay"></b><span id="vTime"></span></div>
+    <div class="vright"><span class="vcount" id="vCount"></span>
+      <button class="vbtn" id="vMore" title="Mais opções"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
+  </div>
+  <div class="vchrome vbottom" id="vBottom">
+    <div class="vctl" id="vCtl">
+      <button id="vPlay" title="Reproduzir/pausar (Espaço)"></button>
+      <span class="vtime" id="vCur">0:00</span>
+      <div class="vscrub" id="vScrub"><div class="track"><div class="buf" id="vBuf"></div><div class="fill" id="vFill"></div></div></div>
+      <span class="vtime" id="vLeft">-0:00</span>
+      <button id="vMute" title="Som (M)"></button>
+    </div>
+    <div class="vstrip" id="vStrip"></div>
+    <div class="vtools">
+      <button class="vbtn" id="vShare" title="Exportar para o PC"><svg viewBox="0 0 24 24"><path d="M12 2.6c.3 0 .6.1.8.4l3.5 3.5a1.1 1.1 0 0 1-1.6 1.6l-1.6-1.6v8.2a1.1 1.1 0 0 1-2.2 0V6.5L9.3 8.1a1.1 1.1 0 0 1-1.6-1.6L11.2 3c.2-.3.5-.4.8-.4zM6.5 10h1.2a1.1 1.1 0 0 1 0 2.2H6.6c-.5 0-.8.3-.8.8v6.6c0 .5.3.8.8.8h10.8c.5 0 .8-.3.8-.8V13c0-.5-.3-.8-.8-.8h-1.1a1.1 1.1 0 0 1 0-2.2h1.2c1.6 0 3 1.3 3 3v6.8c0 1.6-1.4 3-3 3h-11c-1.6 0-3-1.4-3-3V13c0-1.7 1.4-3 3-3z"/></svg></button>
+      <button class="vbtn" id="vInfoBtn" title="Informações (I)"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 6.5c.6 0 1 .4 1 1V17a1 1 0 0 1-2 0v-5.5c0-.6.4-1 1-1zm0-3.6a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6z"/></svg></button>
+      <button class="vbtn danger" id="vTrash" title="Apagar do iPhone"><svg viewBox="0 0 24 24"><path d="M10 2.5h4c1.1 0 2 .8 2.1 1.9h3.6a1 1 0 0 1 0 2h-.9l-.9 13c-.1 1.6-1.4 2.8-3 2.8H9.1c-1.6 0-2.9-1.2-3-2.8l-.9-13h-.9a1 1 0 0 1 0-2h3.6C8 3.3 8.9 2.5 10 2.5zM7.2 6.4l.9 12.9c0 .5.5.9 1 .9h5.8c.5 0 1-.4 1-.9l.9-12.9H7.2zm3 2.6c.5 0 1 .4 1 .9l.2 7a1 1 0 0 1-2 .1l-.2-7c0-.6.4-1 1-1zm3.6 0c.6 0 1 .5 1 1l-.2 7a1 1 0 0 1-2-.1l.2-7c0-.5.5-.9 1-.9z"/></svg></button>
+    </div>
+  </div>
+  <div class="vinfo" id="vInfo"></div>
+</div>
+<div class="sheetbg" id="sheet"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal">
+  <div class="sheet">
+    <img id="mImg" alt="">
+    <div class="block" id="mInfo"></div>
+  </div>
+</div>
+
+<script>
+// chave desta execução (o servidor a injeta aqui). Toda chamada ao próprio app a envia; outros sites não a conhecem.
+const TOKEN="__TOKEN__";
+{ const _fetch=window.fetch.bind(window);
+  window.fetch=(u,o={})=>typeof u==="string"&&u.startsWith("/")?_fetch(u,{...o,headers:{...(o.headers||{}),"X-IB-Token":TOKEN}}):_fetch(u,o); }
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=n=>{const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++}return (i>1?n.toFixed(1).replace(".",","):Math.round(n))+" "+u[i]};
+const MES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const SEM=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+const dayLabel=k=>{const d=new Date(k+"T12:00:00"),t=new Date();const y=new Date(t-864e5);
+  const same=(a,b)=>a.toDateString()===b.toDateString();
+  if(same(d,t))return "Hoje"; if(same(d,y))return "Ontem";
+  return `${SEM[d.getDay()]}, ${d.getDate()} de ${MES[d.getMonth()]}${d.getFullYear()!==t.getFullYear()?" de "+d.getFullYear():""}`};
+
+let lib=null, kind="video", view="data", folder=null, sel=new Set(), last=null, loading=false;
+
+async function load(refresh){
+  if(loading)return; loading=true;
+  if(!lib||refresh) $("main").innerHTML=`<div class="empty"><div><div class="spin"></div><h2>Lendo o iPhone…</h2><p>Pode levar alguns segundos com muitos arquivos.</p></div></div>`;
+  try{ lib=await fetch("/api/biblioteca"+(refresh?"?atualizar=1":"")).then(r=>r.json()); }
+  catch(e){ lib=null; }
+  loading=false;
+  const ids=new Set((lib?.items||[]).map(i=>i.id)); sel=new Set([...sel].filter(i=>ids.has(i)));
+  render();
+}
+
+function visible(){
+  if(!lib)return [];
+  return lib.items.filter(i=>(kind==="all"||i.kind===kind)&&!(kind==="video"&&i.live)&&(!folder||i.folder===folder));
+}
+
+// ---------------------------------------------------------------- aparelho (nome e modelo)
+let dev=null;
+async function loadDevice(){
+  try{ dev=await fetch("/py/info").then(r=>r.json()) }catch(e){ dev=null }
+  paintStatus();
+}
+function devLabel(){
+  if(!dev?.connected) return null;
+  const m=/^iPhone (de|do|da) (.+)$/i.exec(dev.name||"");
+  return m?`${dev.model} ${m[1]} ${m[2]}`:`${dev.model} · ${dev.name}`;   // ex.: "iPhone 15 de Fulano"
+}
+function paintStatus(){
+  const st=$("status"), on=dev?.connected||lib?.connected;
+  st.className="pill"+(on?" ok":"");
+  st.lastElementChild.textContent=devLabel()||(lib?.connected?"iPhone":"Sem iPhone");
+  st.title=dev?.connected?"Detalhes do aparelho":(dev?.error||"Nenhum iPhone conectado");
+}
+function showDevice(){
+  if(!dev?.connected){ return }
+  const used=dev.capacity&&dev.free!=null?dev.capacity-dev.free:null;
+  $("mImg").style.display="none";
+  $("mInfo").innerHTML=`<div class="row" style="min-height:64px"><span class="sq" style="background:var(--blue);width:38px;height:38px;border-radius:10px"><i class="i" style="font-size:20px">&#xE8EA;</i></span>
+      <div class="name"><div style="font-size:16px;font-weight:600">${esc(dev.name)}</div><div class="val">${esc(dev.model)} · iOS ${esc(dev.ios)}</div></div></div>`+
+    [["Modelo",`${dev.model} (${dev.productType})`],["Versão do iOS",dev.ios],
+     ["Armazenamento",used!=null?`${fmt(used)} usados de ${fmt(dev.capacity)}`:"—"],["Livre",dev.free!=null?fmt(dev.free):"—"],["Nº de série",dev.serial]]
+    .map(([a,b])=>`<div class="row"><span class="name">${a}</span><span class="val" style="user-select:text">${esc(b)}</span></div>`).join("")+
+    (used!=null?`<div style="padding:4px 14px 14px"><div class="bar" style="height:6px"><i style="width:${used/dev.capacity*100}%"></i></div></div>`:"");
+  $("modal").classList.add("on");
+}
+
+// ---------------------------------------------------------------- arquivos dos apps
+const FT={folder:["#0a84ff","&#xE8B7;"],video:["#ff9f0a","&#xE714;"],lut:["#bf5af2","&#xE790;"],img:["#30d158","&#xEB9F;"],audio:["#ff375f","&#xE8D6;"],doc:["#636366","&#xE7C3;"]};
+const ftype=it=>it.dir?"folder":/\.(mov|mp4|m4v|braw|mxf)$/i.test(it.name)?"video":/\.(cube|3dl|look|lut|xmp)$/i.test(it.name)?"lut":/\.(jpe?g|png|heic|tiff?|dng|gif|webp)$/i.test(it.name)?"img":/\.(wav|mp3|m4a|aac|aif+)$/i.test(it.name)?"audio":"doc";
+let fApps=null, fApp=null, fPath="", fItems=null, fSel=new Set(), fErr=null;
+
+async function loadApps(){
+  fErr=null; fApps=null; render();
+  try{ const r=await fetch("/py/apps").then(r=>r.json()); fApps=r.apps||[]; if(r.error)fErr=r.error }catch(e){ fApps=[]; fErr="Não consegui falar com o iPhone." }
+  render();
+}
+async function openPath(path){
+  fPath=path; fItems=null; fSel.clear(); render();
+  try{ const r=await fetch(`/py/ls?bundle=${encodeURIComponent(fApp.bundle)}&path=${encodeURIComponent(path)}`).then(r=>r.json()); fItems=r.items||[]; fErr=r.error||null }
+  catch(e){ fItems=[]; fErr="Não consegui abrir a pasta." }
+  render();
+}
+function renderFiles(m){
+  if(!fApp){
+    let h=`<div class="title"><div class="grow"><h1>Arquivos</h1><p>No meu iPhone</p></div></div>`;
+    if(fApps===null) h+=`<div class="empty"><div><div class="spin"></div><h2>Lendo os apps…</h2></div></div>`;
+    else if(fErr&&!fApps.length) h+=`<div class="empty"><div><div class="big i">&#xE8B7;</div><h2>Arquivos indisponíveis</h2><p>${esc(fErr)}</p></div></div>`;
+    else {
+      h+=`<div class="cap">Apps com arquivos</div><div class="block">`+
+        (fApps.length?fApps.map(a=>`<div class="row click" data-app="${esc(a.bundle)}"><img src="/py/icon?bundle=${encodeURIComponent(a.bundle)}" style="width:26px;height:26px;border-radius:7px" alt="">
+          <span class="name">${esc(a.name)}</span><i class="i chev">&#xE76C;</i></div>`).join(""):`<div class="row"><span class="name val">Nenhum app compartilha arquivos.</span></div>`)+`</div>
+        <div class="cap">Não disponível pelo cabo</div><div class="block">
+          <div class="row"><span class="sq" style="background:#48484a"><i class="i" style="font-size:13px">&#xE896;</i></span><span class="name" style="color:var(--muted)">Downloads do Safari</span></div>
+          <div class="row"><span class="sq" style="background:#48484a"><i class="i" style="font-size:13px">&#xE753;</i></span><span class="name" style="color:var(--muted)">iCloud Drive</span></div></div>
+        <p style="color:var(--muted);font-size:12px;margin:10px 4px">A Apple não libera essas pastas pelo cabo para nenhum programa. Para trazer um arquivo delas: no app Arquivos, toque e segure no arquivo → <b>Mover</b> → <b>No meu iPhone › ${esc(fApps[0]?.name||"Blackmagic Cam")}</b>. Ele aparece aqui.</p>`;
+    }
+    m.innerHTML=h; updateFooter(); return;
+  }
+  const parts=fPath?fPath.split("/"):[];
+  const crumbs=[`<button class="link" data-go="">${esc(fApp.name)}</button>`].concat(parts.map((p,i)=>`<button class="link" data-go="${esc(parts.slice(0,i+1).join("/"))}">${esc(p)}</button>`));
+  let h=`<div class="title"><div class="grow"><h1>${esc(parts.at(-1)||fApp.name)}</h1>
+      <p><button class="link" data-go="__apps">Arquivos</button> › ${crumbs.join(" › ")}</p></div>
+      ${fItems?.length?`<button class="link" id="fSelAll">${fItems.every(i=>fSel.has(i.name))?"Desmarcar tudo":"Selecionar tudo"}</button>`:""}</div>`;
+  if(fItems===null) h+=`<div class="empty"><div><div class="spin"></div><h2>Abrindo…</h2></div></div>`;
+  else if(!fItems.length) h+=`<div class="empty"><div><div class="big i">&#xE8B7;</div><h2>Pasta vazia</h2>${fErr?`<p>${esc(fErr)}</p>`:""}</div></div>`;
+  else {
+    const size=fItems.reduce((a,i)=>a+i.size,0);
+    h+=`<div class="cap">${fItems.length} itens${size?" · "+fmt(size):""}</div><div class="block">`+fItems.map(it=>{
+      const [c,ic]=FT[ftype(it)], s=fSel.has(it.name), d=it.mtime?new Date(it.mtime):null;
+      return `<div class="row click frow${s?" fsel":""}" data-n="${esc(it.name)}" data-dir="${it.dir?1:""}">
+        <span class="fchk"></span>
+        <span class="sq" style="background:${c}"><i class="i" style="font-size:13px">${ic}</i></span>
+        <span class="name">${esc(it.name)}</span>
+        <span class="val">${it.dir?"":fmt(it.size)+" · "}${d?d.toLocaleDateString("pt-BR"):""}</span>
+        ${it.dir?`<i class="i chev">&#xE76C;</i>`:`<i class="chev" style="width:11px"></i>`}</div>`}).join("")+`</div>
+      <p style="color:var(--muted);font-size:12px;margin:10px 4px">Clique na bolinha para selecionar; clique numa pasta para abrir. Pastas selecionadas são copiadas inteiras.</p>`;
+  }
+  m.innerHTML=h; updateFooter();
+}
+
+function render(){
+  paintStatus();
+  if(lib){ $("destPath").textContent=lib.dest; $("destPath").title=lib.dest;
+    document.querySelectorAll("#org button").forEach(b=>b.classList.toggle("on",b.dataset.o===lib.organize)); }
+  const files=kind==="arquivos";
+  $("view").style.display=files?"none":""; $("org").style.display=files?"none":""; $("zoom").style.visibility=files?"hidden":"";
+
+  const m=$("main");
+  if(files) return renderFiles(m);
+  if(!lib||!lib.connected){
+    m.innerHTML=`<div class="title"><div><h1>Biblioteca</h1><p>Nenhum iPhone encontrado</p></div></div>
+    <div class="empty"><div><div class="big i">&#xE8EA;</div><h2>Conecte o iPhone no cabo</h2>
+      <div class="block steps">
+        ${["Conecte o iPhone ao PC pelo cabo USB","Desbloqueie o iPhone (com o código)","Se aparecer “Confiar neste computador?”, toque em Confiar","Clique em Atualizar aqui em cima"].map((t,n)=>`<div class="row"><span class="sq" style="background:var(--fill)">${n+1}</span><span class="name">${t}</span></div>`).join("")}
+      </div></div></div>`;
+    updateFooter(); return;
+  }
+
+  const items=visible();
+  const vids=lib.items.filter(i=>i.kind==="video"&&!i.live), fotos=lib.items.filter(i=>i.kind==="foto");
+  const total=items.reduce((a,i)=>a+i.size,0);
+  const what=kind==="video"?"vídeos":kind==="foto"?"fotos":"itens";
+  let h=`<div class="title"><div class="grow"><h1>${folder?esc(folder):(kind==="video"?"Vídeos":kind==="foto"?"Fotos":"Biblioteca")}</h1>
+    <p>${items.length} ${what} · ${fmt(total)}${folder?"":` &nbsp;·&nbsp; no iPhone: ${vids.length} vídeos, ${fotos.length} fotos`}</p></div>
+    ${folder?`<button class="link" id="back">‹ Todas as pastas</button>`:""}
+    ${items.length?`<button class="link" id="selAll">${items.every(i=>sel.has(i.id))?"Desmarcar tudo":"Selecionar tudo"}</button>`:""}</div>`;
+
+  if(view==="pastas"&&!folder){
+    h+=`<div class="cap">Como o Windows mostra o iPhone</div><div class="block">`+
+      lib.folders.map(f=>`<div class="row click" data-f="${esc(f.name)}"><span class="sq" style="background:#ff9f0a"><i class="i" style="font-size:13px">&#xE8B7;</i></span>
+        <span class="name">${esc(f.name)}</span><span class="val">${f.videos} vídeos · ${f.fotos} fotos</span><i class="i chev">&#xE76C;</i></div>`).join("")+`</div>
+      <p style="color:var(--muted);font-size:12px;margin:10px 4px">O iPhone separa os arquivos em pastas por mês (ex.: <b>202611_a</b> = novembro de 2026). Na visão <b>por data</b> eles aparecem todos juntos.</p>`;
+  } else if(!items.length){
+    h+=`<div class="empty"><div><div class="big i">${kind==="foto"?"&#xEB9F;":"&#xE714;"}</div><h2>Nenhum ${kind==="foto"?"foto":"vídeo"} aqui</h2><p>Só aparece o que está guardado no aparelho.<br>Se você usa “Otimizar armazenamento” do iCloud, os originais ficam na nuvem.</p></div></div>`;
+  } else {
+    const groups={};
+    for(const it of items){(groups[it.date.slice(0,10)] ||= []).push(it)}
+    for(const [k,list] of Object.entries(groups)){
+      const all=list.every(i=>sel.has(i.id));
+      h+=`<section class="day"><div class="cap">${dayLabel(k)}<span style="font-weight:400;text-transform:none;margin-left:8px">${list.length}</span>
+        <button class="link" data-day="${k}">${all?"Desmarcar":"Selecionar"}</button></div><div class="grid">`+
+        list.map(tile).join("")+`</div></section>`;
+    }
+  }
+  m.innerHTML=h;
+  m.querySelectorAll("img[data-src]").forEach(img=>io.observe(img));
+  updateFooter();
+}
+
+function tile(i){
+  const s=sel.has(i.id);
+  return `<div class="tile${s?" sel":""}" data-id="${i.id}" title="${esc(i.name)}">
+    <div class="ph i">${i.kind==="video"?"&#xE714;":"&#xEB9F;"}</div>
+    <img data-src="/api/miniatura?id=${i.id}" alt="">
+    ${i.kind==="video"?`<div class="shade"></div><div class="badge"><i class="i" style="font-size:10px">&#xE768;</i>${i.live?"Live":""}<span class="sz">${fmt(i.size)}</span></div>`:""}
+    ${i.copied?`<div class="done"><i class="i" style="font-size:9px">&#xE73E;</i>no PC</div>`:""}
+    <div class="chk"></div></div>`;
+}
+
+// miniaturas carregam só quando aparecem na tela
+const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const img=e.target;io.unobserve(img);
+  img.onload=()=>{img.classList.add("ok");img.previousElementSibling.style.display="none"};img.src=img.dataset.src}},{rootMargin:"400px"});
+
+// só atualiza as marcações (sem redesenhar — as miniaturas não piscam)
+function paintSel(){
+  document.querySelectorAll(".tile").forEach(t=>t.classList.toggle("sel",sel.has(t.dataset.id)));
+  document.querySelectorAll("[data-day]").forEach(b=>{const l=visible().filter(i=>i.date.startsWith(b.dataset.day));
+    b.textContent=l.every(i=>sel.has(i.id))?"Desmarcar":"Selecionar"});
+  const sa=$("selAll"); if(sa){const v=visible();sa.textContent=v.length&&v.every(i=>sel.has(i.id))?"Desmarcar tudo":"Selecionar tudo"}
+  updateFooter();
+}
+
+function updateFooter(){
+  if(kind==="arquivos"){
+    const its=(fItems||[]).filter(i=>fSel.has(i.name)), b=$("copy");
+    const size=its.reduce((a,i)=>a+i.size,0), dirs=its.filter(i=>i.dir).length;
+    b.disabled=!its.length;
+    b.textContent=its.length?`Copiar ${its.length} ${its.length===1?"item":"itens"}${size?" · "+fmt(size):""}${dirs?` (+ pastas)`:""}`:"Selecione arquivos";
+    return;
+  }
+  const its=(lib?.items||[]).filter(i=>sel.has(i.id));
+  const size=its.reduce((a,i)=>a+i.size,0);
+  const b=$("copy");
+  b.disabled=!its.length;
+  b.textContent=its.length?`Copiar ${its.length} ${its.length===1?"item":"itens"} · ${fmt(size)}`:(kind==="foto"?"Selecione fotos":"Selecione vídeos");
+}
+
+// cliques na área principal
+$("main").addEventListener("click",e=>{
+  if(kind==="arquivos"){
+    const a=e.target.closest("[data-app]"); if(a){fApp=fApps.find(x=>x.bundle===a.dataset.app);openPath("");return}
+    const g=e.target.closest("[data-go]"); if(g){ if(g.dataset.go==="__apps"){fApp=null;fItems=null;fSel.clear();render()} else openPath(g.dataset.go); return}
+    if(e.target.id==="fSelAll"){const all=fItems.every(i=>fSel.has(i.name));fItems.forEach(i=>all?fSel.delete(i.name):fSel.add(i.name));render();return}
+    const r=e.target.closest(".frow"); if(!r)return;
+    if(r.dataset.dir&&!e.target.closest(".fchk")){openPath((fPath?fPath+"/":"")+r.dataset.n);return}
+    fSel.has(r.dataset.n)?fSel.delete(r.dataset.n):fSel.add(r.dataset.n);
+    r.classList.toggle("fsel",fSel.has(r.dataset.n));
+    const sa=$("fSelAll"); if(sa)sa.textContent=fItems.every(i=>fSel.has(i.name))?"Desmarcar tudo":"Selecionar tudo";
+    updateFooter(); return;
+  }
+  const t=e.target.closest(".tile");
+  if(t){const id=t.dataset.id;
+    if(e.shiftKey&&last){const ids=visible().map(i=>i.id);const a=ids.indexOf(last),b=ids.indexOf(id);
+      ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>sel.add(x));}
+    else sel.has(id)?sel.delete(id):sel.add(id);
+    last=id; paintSel(); return;}
+  const day=e.target.closest("[data-day]");
+  if(day){const list=visible().filter(i=>i.date.startsWith(day.dataset.day));const all=list.every(i=>sel.has(i.id));
+    list.forEach(i=>all?sel.delete(i.id):sel.add(i.id));paintSel();return;}
+  const f=e.target.closest("[data-f]"); if(f){folder=f.dataset.f;render();return;}
+  if(e.target.id==="back"){folder=null;render();return;}
+  if(e.target.id==="selAll"){const v=visible();const all=v.every(i=>sel.has(i.id));v.forEach(i=>all?sel.delete(i.id):sel.add(i.id));paintSel();}
+});
+$("main").addEventListener("dblclick",e=>{
+  const t=e.target.closest(".tile"); if(t){ openViewer(visible().map(i=>gItem(i)), t.dataset.id); return }
+  const r=e.target.closest(".frow"); if(r&&!r.dataset.dir){ const list=(fItems||[]).filter(i=>!i.dir&&previewable(i.name)).map(fItem); if(previewable(r.dataset.n)) openViewer(list,"f:"+r.dataset.n) }
+});
+$("modal").onclick=()=>$("modal").classList.remove("on");
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){ if($("modal").classList.contains("on"))$("modal").classList.remove("on"); else if(kind==="arquivos"){fSel.clear();render()} else {sel.clear();paintSel();} }
+  if(e.key==="a"&&e.ctrlKey){e.preventDefault(); if(kind==="arquivos"){(fItems||[]).forEach(i=>fSel.add(i.name));render()} else {visible().forEach(i=>sel.add(i.id));paintSel();}}
+});
+$("status").onclick=showDevice;
+
+// topo
+$("kind").onclick=e=>{const b=e.target.closest("button");if(!b)return;kind=b.dataset.k;
+  document.querySelectorAll("#kind button").forEach(x=>x.classList.toggle("on",x===b));
+  if(kind==="arquivos"&&fApps===null) loadApps(); else render()};
+$("view").onclick=e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;folder=null;
+  document.querySelectorAll("#view button").forEach(x=>x.classList.toggle("on",x===b));render()};
+$("zoom").oninput=e=>document.documentElement.style.setProperty("--tile",e.target.value+"px");
+$("refresh").onclick=()=>{loadDevice(); if(kind==="arquivos"){ fApp?openPath(fPath):loadApps() } else load(true)};
+
+// rodapé
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+$("org").onclick=async e=>{const b=e.target.closest("button");if(!b)return;await post("/api/config",{organize:b.dataset.o});load()};
+$("chooseDest").onclick=async()=>{const r=await post("/api/escolher-pasta");if(r.ok)load()};
+$("openDest").onclick=()=>post("/api/abrir-pasta");
+$("copy").onclick=async()=>{
+  if(kind==="arquivos"){
+    const paths=[...fSel].map(n=>(fPath?fPath+"/":"")+n);
+    await post("/py/copy",{bundle:fApp.bundle,appName:fApp.name,paths,dest:lib?.dest});
+    fSel.clear(); render(); setTimeout(poll,300); return;
+  }
+  await post("/api/copiar",{ids:[...sel]});sel.clear();paintSel();poll()};
+$("cancel").onclick=()=>{post("/api/cancelar");post("/py/cancel")};
+$("clear").onclick=async()=>{await post("/api/limpar");await post("/py/clear");poll()};
+
+// transferências (galeria + arquivos dos apps)
+let polling=null, wasBusy=false;
+async function poll(){
+  clearTimeout(polling);
+  let j; try{
+    const [a,b]=await Promise.all([fetch("/api/transferencias").then(r=>r.json()),fetch("/py/jobs").then(r=>r.json()).catch(()=>({}))]);
+    j=(a.jobs||[]).concat(b.jobs||[]);
+  }catch(e){ return }
+  const busy=j.some(x=>["copiando","na fila","apagando"].includes(x.State));
+  $("xfer").style.display=j.length?"":"none";
+  const copied=j.reduce((a,x)=>a+x.Copied,0), total=j.reduce((a,x)=>a+x.Total,0);
+  const OK=["copiado","já existia","movido","apagado do iPhone"]; const done=j.filter(x=>OK.includes(x.State)).length;
+  $("xferTitle").textContent=busy?`Copiando ${done+1} de ${j.length} · ${fmt(copied)} de ${fmt(total)}`:`${done} de ${j.length} concluídos`;
+  $("cancel").style.display=busy?"":"none"; $("clear").style.display=busy?"none":"";
+  $("xferList").innerHTML=j.map(x=>{const p=x.Total?x.Copied/x.Total*100:0;
+    const cls=OK.includes(x.State)?"ok":x.State==="erro"||x.State==="cancelado"?"err":"";
+    const color=cls==="ok"?"var(--green)":cls==="err"?"var(--red)":"var(--blue)";
+    const icon=cls==="ok"?"&#xE73E;":cls==="err"?"&#xE711;":"&#xE896;";
+    return `<div class="row ${cls}"><span class="sq" style="background:${color}"><i class="i" style="font-size:12px">${icon}</i></span>
+      <div class="name"><div style="display:flex;gap:8px"><span class="grow" style="overflow:hidden;text-overflow:ellipsis">${esc(x.Name)}</span>
+      <span class="val">${x.State==="copiando"?Math.floor(p)+"%":x.State}${x.Error?" — "+esc(x.Error):""}</span></div>
+      <div class="bar"><i style="width:${cls==="ok"?100:p}%"></i></div></div></div>`}).join("");
+  if(wasBusy&&!busy){ load(); if(kind==="arquivos"&&fApp) openPath(fPath) }   // atualiza selos "no PC" e itens apagados/movidos
+  wasBusy=busy;
+  if(busy) polling=setTimeout(poll,500);
+}
+
+// =============================================================== utilidades de diálogo
+function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2600)}
+function ask({icon="&#xE7BA;",color="var(--blue)",title,text="",ok="OK",okClass="go",input=null}){
+  return new Promise(res=>{
+    $("dlg").innerHTML=`<div class="ic" style="background:${color}"><i class="i">${icon}</i></div><h3>${esc(title)}</h3><p>${text}</p>
+      ${input!==null?`<input id="dlgIn" value="${esc(input)}" spellcheck="false">`:""}
+      <div class="btns"><button id="dlgNo">Cancelar</button><button class="${okClass}" id="dlgOk">${esc(ok)}</button></div>`;
+    $("sheet").classList.add("on");
+    const done=v=>{$("sheet").classList.remove("on");res(v)};
+    $("dlgNo").onclick=()=>done(input!==null?null:false);
+    $("dlgOk").onclick=()=>done(input!==null?$("dlgIn").value.trim():true);
+    const inp=$("dlgIn"); if(inp){inp.focus();inp.select();inp.onkeydown=e=>{if(e.key==="Enter")$("dlgOk").click()}} else $("dlgOk").focus();
+  });
+}
+const destLabel=()=>{const p=(lib?.dest||"").split("\\");return p.slice(-2).join("\\")};
+const sizeOf=list=>list.reduce((a,i)=>a+(i.size||0),0);
+async function choosePc(){ const r=await post("/api/escolher"); return r.ok?r.path:null }
+
+// =============================================================== ações
+async function gCopy(ids,opt={}){ await post("/api/copiar",{ids,...opt}); poll() }
+async function fCopy(names,opt={}){
+  const paths=names.map(n=>(fPath?fPath+"/":"")+n);
+  await post("/py/copy",{bundle:fApp.bundle,appName:fApp.name,paths,dest:opt.dest||lib?.dest,flat:!!opt.dest,move:!!opt.move});
+  setTimeout(poll,300);
+}
+async function confirmDelete(n,what){
+  return ask({icon:"&#xE74D;",color:"var(--red)",title:`Apagar ${n===1?esc(what):n+" itens"} do iPhone?`,
+    text:"O arquivo some do iPhone e <b>não dá para desfazer</b> por aqui. Se ainda não copiou para o PC, exporte antes.",ok:"Apagar",okClass:"red"});
+}
+async function confirmMove(n,where){
+  return ask({icon:"&#xE8DE;",title:`Mover ${n===1?"1 item":n+" itens"} para o PC?`,
+    text:`Copia para <b>${esc(where)}</b>, confere se chegou inteiro e só então apaga do iPhone.`,ok:"Mover"});
+}
+async function moveInApp(names){
+  const r=await fetch(`/py/dirs?bundle=${encodeURIComponent(fApp.bundle)}`).then(r=>r.json()).catch(()=>({dirs:[]}));
+  let dirs=r.dirs||[""], pick=null;
+  const draw=()=>{
+    $("dlg").innerHTML=`<div class="ic" style="background:var(--blue)"><i class="i">&#xE8DE;</i></div>
+      <h3>Mover ${names.length===1?esc(names[0]):names.length+" itens"} para…</h3><p>Pasta dentro de ${esc(fApp.name)}, no iPhone</p>
+      <div class="dirlist">${dirs.map(d=>{const depth=d?d.split("/").length:0;
+        return `<div data-d="${esc(d)}" class="${pick===d?"on":""}" style="padding-left:${8+depth*16}px"><i class="i">&#xE8B7;</i>${esc(d?d.split("/").at(-1):fApp.name)}</div>`}).join("")}</div>
+      <div class="btns"><button id="dNew">Nova pasta…</button><button id="dlgNo">Cancelar</button><button class="go" id="dlgOk" ${pick===null?"disabled":""}>Mover</button></div>`;
+    $("dlg").querySelectorAll("[data-d]").forEach(el=>el.onclick=()=>{pick=el.dataset.d;draw()});
+    $("dlgNo").onclick=()=>$("sheet").classList.remove("on");
+    $("dNew").onclick=async()=>{
+      const base=pick??fPath; $("sheet").classList.remove("on");
+      const name=await ask({icon:"&#xE8F4;",title:"Nova pasta",text:`Dentro de ${esc(base||fApp.name)}`,ok:"Criar",input:"Nova pasta"});
+      if(name){ const np=(base?base+"/":"")+name.replace(/[\\/:*?"<>|]/g,"_"); const m=await post("/py/mkdir",{bundle:fApp.bundle,path:np});
+        if(m.ok){dirs.push(np);dirs.sort((a,b)=>a.localeCompare(b));pick=np} else toast(m.error||"Não deu para criar a pasta") }
+      $("sheet").classList.add("on"); draw();
+    };
+    $("dlgOk").onclick=async()=>{
+      $("sheet").classList.remove("on");
+      const res=await post("/py/move",{bundle:fApp.bundle,paths:names.map(n=>(fPath?fPath+"/":"")+n),to:pick});
+      toast(res.ok?`Movido para ${pick||fApp.name}`:(res.errors||["Erro ao mover"]).join(" · ")); openPath(fPath);
+    };
+  };
+  $("sheet").classList.add("on"); draw();
+}
+
+// =============================================================== menu do botão direito
+function showMenu(x,y,items){
+  const m=$("menu");
+  m.innerHTML=items.map((it,k)=>it==="-"?"<hr>":it.head?`<div class="head">${esc(it.head)}</div>`:
+    `<button data-k="${k}" class="${it.danger?"danger":""}"><i class="i">${it.icon||""}</i>${esc(it.label)}${it.sub?`<span class="sub">${esc(it.sub)}</span>`:""}</button>`).join("");
+  m.classList.add("on");
+  const w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.min(x,innerWidth-w-6)+"px"; m.style.top=Math.min(y,innerHeight-h-6)+"px";
+  m.onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;hideMenu();items[+b.dataset.k].act()};
+}
+function hideMenu(){$("menu").classList.remove("on")}
+addEventListener("mousedown",e=>{if(!e.target.closest("#menu"))hideMenu()});
+addEventListener("blur",hideMenu);
+
+$("main").addEventListener("contextmenu",e=>{
+  e.preventDefault();
+  const t=e.target.closest(".tile"), r=e.target.closest(".frow");
+  if(t){
+    if(!sel.has(t.dataset.id)){sel.clear();sel.add(t.dataset.id);paintSel()}
+    const ids=[...sel], its=lib.items.filter(i=>sel.has(i.id)), one=its.length===1?its[0]:null;
+    const items=[{head:one?one.name:`${its.length} itens · ${fmt(sizeOf(its))}`}];
+    if(one) items.push({label:"Pré-visualizar",icon:"&#xE890;",sub:"Espaço",act:()=>openViewer(visible().map(gItem),one.id)},"-");
+    items.push(
+      {label:"Exportar",icon:"&#xEDE1;",sub:destLabel(),act:()=>{gCopy(ids);toast("Exportando…")}},
+      {label:"Exportar para…",icon:"&#xE8DA;",act:async()=>{const p=await choosePc();if(p){gCopy(ids,{dest:p});toast("Exportando para "+p)}}},
+      "-",
+      {label:"Mover para o PC",icon:"&#xE8DE;",sub:destLabel(),act:async()=>{if(await confirmMove(ids.length,lib.dest))gCopy(ids,{mover:true})}},
+      {label:"Mover para…",icon:"&#xE8DE;",act:async()=>{const p=await choosePc();if(p&&await confirmMove(ids.length,p))gCopy(ids,{dest:p,mover:true})}});
+    if(one?.copied) items.push("-",{label:"Mostrar no Explorador",icon:"&#xED25;",act:()=>post("/api/mostrar?caminho="+encodeURIComponent(one.pcPath))});
+    items.push("-",{label:"Apagar do iPhone…",icon:"&#xE74D;",danger:true,act:async()=>{if(await confirmDelete(ids.length,one?.name)){await post("/api/apagar",{ids});sel.clear();paintSel();poll()}}});
+    return showMenu(e.clientX,e.clientY,items);
+  }
+  if(r&&kind==="arquivos"){
+    if(!fSel.has(r.dataset.n)){fSel.clear();fSel.add(r.dataset.n);render()}
+    const names=[...fSel], its=fItems.filter(i=>fSel.has(i.name)), one=its.length===1?its[0]:null;
+    const items=[{head:one?one.name:`${its.length} itens${sizeOf(its)?" · "+fmt(sizeOf(its)):""}`}];
+    if(one?.dir) items.push({label:"Abrir",icon:"&#xE8B7;",act:()=>openPath((fPath?fPath+"/":"")+one.name)},"-");
+    else if(one&&previewable(one.name)) items.push({label:"Pré-visualizar",icon:"&#xE890;",sub:"Espaço",act:()=>openViewer(fItems.filter(i=>!i.dir&&previewable(i.name)).map(fItem),"f:"+one.name)},"-");
+    items.push(
+      {label:"Exportar",icon:"&#xEDE1;",sub:destLabel(),act:()=>{fCopy(names);toast("Exportando…")}},
+      {label:"Exportar para…",icon:"&#xE8DA;",act:async()=>{const p=await choosePc();if(p){fCopy(names,{dest:p});toast("Exportando para "+p)}}},
+      "-",
+      {label:"Mover para pasta no iPhone…",icon:"&#xE8DE;",act:()=>moveInApp(names)},
+      {label:"Mover para o PC",icon:"&#xE8DE;",sub:destLabel(),act:async()=>{if(await confirmMove(names.length,lib.dest+"\\"+fApp.name))fCopy(names,{move:true})}},
+      {label:"Mover para…",icon:"&#xE8DE;",act:async()=>{const p=await choosePc();if(p&&await confirmMove(names.length,p))fCopy(names,{dest:p,move:true})}},
+      "-",
+      {label:"Nova pasta…",icon:"&#xE8F4;",act:()=>newFolderHere()},
+      "-",
+      {label:"Apagar do iPhone…",icon:"&#xE74D;",danger:true,act:async()=>{if(await confirmDelete(names.length,one?.name)){
+        await post("/py/delete",{bundle:fApp.bundle,paths:names.map(n=>(fPath?fPath+"/":"")+n)});fSel.clear();render();setTimeout(poll,300)}}});
+    return showMenu(e.clientX,e.clientY,items);
+  }
+  // área vazia
+  const items=[];
+  if(kind==="arquivos"&&fApp) items.push({label:"Nova pasta…",icon:"&#xE8F4;",act:()=>newFolderHere()});
+  if(kind!=="arquivos") items.push({label:"Selecionar tudo",icon:"&#xE8B3;",sub:"Ctrl+A",act:()=>{visible().forEach(i=>sel.add(i.id));paintSel()}});
+  items.push({label:"Atualizar",icon:"&#xE72C;",act:()=>$("refresh").click()});
+  showMenu(e.clientX,e.clientY,items);
+});
+async function newFolderHere(){
+  const name=await ask({icon:"&#xE8F4;",title:"Nova pasta",text:`Dentro de ${esc(fPath||fApp.name)}`,ok:"Criar",input:"Nova pasta"});
+  if(!name)return;
+  const m=await post("/py/mkdir",{bundle:fApp.bundle,path:(fPath?fPath+"/":"")+name.replace(/[\\/:*?"<>|]/g,"_")});
+  if(!m.ok)toast(m.error||"Não deu para criar a pasta"); openPath(fPath);
+}
+
+// =============================================================== visualizador (estilo app Fotos do iPhone)
+const VID=/\.(mov|mp4|m4v|hevc|3gp)$/i, IMG=/\.(jpe?g|png|gif|webp|heic|heif|tiff?|dng)$/i, AUD=/\.(wav|mp3|m4a|aac)$/i;
+const previewable=n=>VID.test(n)||IMG.test(n)||AUD.test(n);
+const gItem=i=>({key:i.id,id:i.id,src:"g",name:i.name,size:i.size,date:i.date,folder:i.folder,kind:VID.test(i.name)?"video":"foto"});
+const fItem=it=>({key:"f:"+it.name,src:"f",name:it.name,size:it.size,date:it.mtime,path:(fPath?fPath+"/":"")+it.name,
+  kind:VID.test(it.name)?"video":AUD.test(it.name)?"audio":"foto"});
+let vList=[], vIdx=0, vToken=0, vFile=null, vMuted=false, vHideT=null;
+const mediaUrl=f=>`http://127.0.0.1:${lib?.helperPort}/media?f=${encodeURIComponent(f)}`;
+const SVG={
+  play:'<svg viewBox="0 0 24 24"><path d="M7 4.8c0-1 1.1-1.6 2-1.1l11 6.9c.8.5.8 1.7 0 2.2L9 19.7c-.9.5-2-.1-2-1.1V4.8z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.3"/><rect x="14" y="4" width="4.5" height="16" rx="1.3"/></svg>',
+  vol:'<svg viewBox="0 0 24 24"><path d="M11 4.3c.7-.6 1.7-.1 1.7.8v13.8c0 .9-1 1.4-1.7.8L6.6 16H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 8h2.6L11 4.3zM15.5 8.2a1 1 0 0 1 1.4 0 5.4 5.4 0 0 1 0 7.6 1 1 0 1 1-1.4-1.4 3.4 3.4 0 0 0 0-4.8 1 1 0 0 1 0-1.4zm2.8-2.8a1 1 0 0 1 1.4 0 9.4 9.4 0 0 1 0 13.2 1 1 0 1 1-1.4-1.4 7.4 7.4 0 0 0 0-10.4 1 1 0 0 1 0-1.4z"/></svg>',
+  mute:'<svg viewBox="0 0 24 24"><path d="M11 4.3c.7-.6 1.7-.1 1.7.8v13.8c0 .9-1 1.4-1.7.8L6.6 16H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 8h2.6L11 4.3zM16 9a1 1 0 0 1 1.4 0l1.6 1.6L20.6 9a1 1 0 1 1 1.4 1.4L20.4 12l1.6 1.6a1 1 0 1 1-1.4 1.4L19 13.4 17.4 15a1 1 0 1 1-1.4-1.4l1.6-1.6L16 10.4A1 1 0 0 1 16 9z"/></svg>'
+};
+const tfmt=s=>{ if(!isFinite(s))s=0; s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0"); return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}` };
+const vVideo=()=>$("vStage").querySelector("video.media");
+const gLib=it=>it.src==="g"?lib?.items.find(x=>x.id===it.id):null;
+
+function openViewer(list,key){
+  if(!list.length)return;
+  vList=list; vIdx=Math.max(0,list.findIndex(x=>x.key===key));
+  $("viewer").classList.add("on"); $("viewer").classList.remove("bare");
+  buildStrip(); showV();
+}
+function closeViewer(){
+  const v=vVideo(); if(v){v.pause();v.removeAttribute("src");v.load()}
+  $("viewer").classList.remove("on"); $("vInfo").classList.remove("on"); vToken++; clearTimeout(vHideT);
+}
+function stepV(d){ if(vList.length<2)return; vIdx=(vIdx+d+vList.length)%vList.length; showV() }
+
+function buildStrip(){
+  const s=$("vStrip");
+  // miniaturas só existem para a galeria
+  if(vList.length<2||vList[0].src!=="g"){ s.style.display="none"; s.innerHTML=""; return }
+  s.style.display=""; s.innerHTML=vList.map((it,k)=>`<img data-k="${k}" src="/api/miniatura?id=${it.id}" alt="">`).join("");
+  s.onclick=e=>{const im=e.target.closest("[data-k]"); if(im){vIdx=+im.dataset.k; showV()}};
+}
+function paintStrip(){
+  const s=$("vStrip"); if(s.style.display==="none")return;
+  s.querySelectorAll("img").forEach((im,k)=>im.classList.toggle("cur",k===vIdx));
+  s.querySelector("img.cur")?.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});
+}
+
+async function showV(){
+  const it=vList[vIdx], tok=++vToken; vFile=null;
+  const vw=$("viewer"); vw.classList.toggle("isvideo",it.kind!=="foto"); $("vInfo").classList.remove("on");
+  const d=it.date?new Date(it.date):null;
+  if(it.src==="g"&&d){ $("vDay").textContent=dayLabel(it.date.slice(0,10)); $("vTime").textContent=d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) }
+  else { $("vDay").textContent=it.name; $("vTime").textContent=d?d.toLocaleString("pt-BR",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"}):"" }
+  $("vCount").textContent=vList.length>1?`${vIdx+1} de ${vList.length}`:"";
+  $("vPrev").style.display=$("vNext").style.display=vList.length>1?"":"none";
+  paintStrip(); resetCtl();
+  const poster=it.src==="g"?`<img class="poster" src="/api/miniatura?id=${it.id}&grande=1" alt="">`:"";
+  const stage=$("vStage");
+  const loading=(c,t)=>{ if(tok!==vToken)return; const p=t?c/t*100:0;
+    stage.innerHTML=poster+`<div class="vload"><div class="ring" style="--p:${p}%"></div>Carregando do iPhone<small>${fmt(c)} de ${fmt(t)}</small></div>` };
+  loading(0,it.size);
+  // traz o original do iPhone para o cache (pelo cabo não dá para tocar direto do aparelho)
+  let r;
+  while(tok===vToken){
+    try{ r=it.src==="g"?await post("/api/previa",{id:it.id}):await fetch(`/py/prepare?bundle=${encodeURIComponent(fApp.bundle)}&path=${encodeURIComponent(it.path)}`).then(x=>x.json()) }
+    catch(e){ r={error:"O app não respondeu."} }
+    if(r.ready||r.erro||r.error||r.state==="erro") break;
+    loading(r.copied||0,r.total||it.size); await new Promise(z=>setTimeout(z,350));
+  }
+  if(tok!==vToken) return;
+  if(!r.ready){ stage.innerHTML=poster+`<div class="vload">Não consegui carregar<small>${esc(r.erro||r.error||"")}</small></div>`; return }
+  vFile=r.f;
+  const fail=()=>{ stage.innerHTML=poster+`<div class="vload">Este formato não abre aqui dentro<br><br><button class="vbtn" style="margin:auto" onclick="openExternal()">Abrir no player do Windows</button></div>` };
+  if(it.kind!=="foto"){
+    stage.innerHTML=`<video class="media" autoplay playsinline preload="auto" src="${mediaUrl(r.f)}" style="opacity:0"></video>`;
+    const v=vVideo(); v.muted=vMuted; v.onerror=fail; v.onloadeddata=()=>v.style.opacity=1; wireVideo(v);
+  } else {
+    const src=it.src==="g"&&/\.(heic|heif|dng|tiff?)$/i.test(it.name)?`/api/foto-hq?id=${it.id}`:mediaUrl(r.f);
+    stage.innerHTML=poster+`<img class="media" src="${src}" alt="" style="opacity:0">`;
+    const im=stage.querySelector("img.media"); im.onerror=fail; im.onload=()=>{im.style.opacity=1; stage.querySelector(".poster")?.remove()};
+  }
+}
+
+// ---------- controles do vídeo
+function resetCtl(){ $("vPlay").innerHTML=SVG.play; $("vMute").innerHTML=vMuted?SVG.mute:SVG.vol; $("vCur").textContent="0:00"; $("vLeft").textContent="-0:00"; $("vFill").style.width=$("vBuf").style.width="0%" }
+function wireVideo(v){
+  const upd=()=>{ const d=v.duration||0; $("vFill").style.width=(d?v.currentTime/d*100:0)+"%"; $("vCur").textContent=tfmt(v.currentTime); $("vLeft").textContent="-"+tfmt(d-v.currentTime) };
+  v.ontimeupdate=upd; v.ondurationchange=upd;
+  v.onprogress=()=>{ if(v.buffered.length&&v.duration) $("vBuf").style.width=(v.buffered.end(v.buffered.length-1)/v.duration*100)+"%" };
+  v.onplay=()=>{ $("vPlay").innerHTML=SVG.pause; autoHide() };
+  v.onpause=()=>{ $("vPlay").innerHTML=SVG.play; $("viewer").classList.remove("bare"); clearTimeout(vHideT) };
+  v.onended=()=>{ $("vPlay").innerHTML=SVG.play; $("viewer").classList.remove("bare") };
+  v.onvolumechange=()=>{ $("vMute").innerHTML=v.muted?SVG.mute:SVG.vol };
+}
+function togglePlay(){ const v=vVideo(); if(v){ v.paused||v.ended?v.play():v.pause() } }
+$("vPlay").onclick=togglePlay;
+$("vMute").onclick=()=>{ vMuted=!vMuted; const v=vVideo(); if(v)v.muted=vMuted; $("vMute").innerHTML=vMuted?SVG.mute:SVG.vol };
+(()=>{ const sc=$("vScrub");
+  const seek=e=>{ const v=vVideo(); if(!v||!v.duration)return; const r=sc.getBoundingClientRect(); v.currentTime=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*v.duration };
+  sc.onpointerdown=e=>{ sc.setPointerCapture(e.pointerId); sc.classList.add("drag"); seek(e) };
+  sc.onpointermove=e=>{ if(sc.classList.contains("drag")) seek(e) };
+  sc.onpointerup=e=>{ sc.classList.remove("drag") };
+})();
+// como no iPhone: tocando na mídia as barras somem/voltam; enquanto o vídeo toca, somem sozinhas
+function autoHide(){ clearTimeout(vHideT); const v=vVideo(); if(v&&!v.paused) vHideT=setTimeout(()=>{ if(!$("vInfo").classList.contains("on")&&!$("menu").classList.contains("on")) $("viewer").classList.add("bare") },2800) }
+$("vStage").addEventListener("click",e=>{ if(e.target.closest(".vload button"))return; $("viewer").classList.toggle("bare"); $("vInfo").classList.remove("on") });
+$("vStage").addEventListener("dblclick",e=>{ e.stopPropagation(); togglePlay() });
+$("viewer").addEventListener("mousemove",()=>{ if($("viewer").classList.contains("bare")&&vVideo()&&!vVideo().paused){ $("viewer").classList.remove("bare") } autoHide() });
+
+// ---------- barra de cima e de baixo
+$("vClose").onclick=closeViewer;
+$("vPrev").onclick=e=>{e.stopPropagation();stepV(-1)}; $("vNext").onclick=e=>{e.stopPropagation();stepV(1)};
+$("vTop").addEventListener("mousedown",e=>{ if(host&&e.button===0&&!e.target.closest("button")) host.postMessage("drag") });
+$("vTop").addEventListener("dblclick",e=>{ if(host&&!e.target.closest("button")) host.postMessage("max") });
+function openExternal(){ if(vFile) post("/api/abrir-arquivo",{path:vFile}) }
+function vExport(){ const it=vList[vIdx]; if(it.src==="g") gCopy([it.id]); else fCopy([it.name]); toast("Exportando "+it.name+" para "+destLabel()) }
+$("vShare").onclick=vExport;
+$("vInfoBtn").onclick=()=>{
+  const it=vList[vIdx], g=gLib(it), v=vVideo(), im=$("vStage").querySelector("img.media"), d=it.date?new Date(it.date):null;
+  const dims=v&&v.videoWidth?`${v.videoWidth} × ${v.videoHeight}`:im&&im.naturalWidth?`${im.naturalWidth} × ${im.naturalHeight}`:"—";
+  const rows=[["Tamanho",fmt(it.size)],["Resolução",dims]];
+  if(v&&v.duration) rows.push(["Duração",tfmt(v.duration)]);
+  rows.push([it.src==="g"?"Pasta no iPhone":"App",it.src==="g"?(it.folder||"—"):(fApp?.name+" › "+(it.path.split("/").slice(0,-1).join(" › ")||"raiz"))]);
+  rows.push(["No PC",g?.copied?"Já copiado":"Ainda não"]);
+  $("vInfo").innerHTML=`<div class="hd"><b>${esc(it.name)}</b><span>${d?d.toLocaleString("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"}):""}</span></div>`+
+    rows.map(([a,b])=>`<div class="rw"><span>${a}</span><span title="${esc(b)}">${esc(b)}</span></div>`).join("");
+  $("vInfo").classList.toggle("on"); clearTimeout(vHideT);
+};
+$("vTrash").onclick=async()=>{
+  const it=vList[vIdx];
+  if(!await confirmDelete(1,it.name)) return;
+  if(it.src==="g"){ await post("/api/apagar",{ids:[it.id]}) } else { await post("/py/delete",{bundle:fApp.bundle,paths:[it.path]}) }
+  setTimeout(poll,300); toast("Apagando "+it.name+" do iPhone");
+  vList.splice(vIdx,1); if(!vList.length) return closeViewer();
+  vIdx=Math.min(vIdx,vList.length-1); buildStrip(); showV();
+};
+$("vMore").onclick=e=>{
+  e.stopPropagation();
+  const it=vList[vIdx], g=gLib(it), r=$("vMore").getBoundingClientRect();
+  const items=[{head:it.name},
+    {label:"Exportar",icon:"&#xEDE1;",sub:destLabel(),act:vExport},
+    {label:"Exportar para…",icon:"&#xE8DA;",act:async()=>{const p=await choosePc();if(p){it.src==="g"?gCopy([it.id],{dest:p}):fCopy([it.name],{dest:p});toast("Exportando para "+p)}}},
+    "-",
+    {label:"Mover para o PC",icon:"&#xE8DE;",sub:destLabel(),act:async()=>{if(await confirmMove(1,lib.dest)){it.src==="g"?gCopy([it.id],{mover:true}):fCopy([it.name],{move:true})}}},
+    {label:"Mover para…",icon:"&#xE8DE;",act:async()=>{const p=await choosePc();if(p&&await confirmMove(1,p)){it.src==="g"?gCopy([it.id],{dest:p,mover:true}):fCopy([it.name],{dest:p,move:true})}}},
+    "-",
+    {label:"Abrir no player do Windows",icon:"&#xE8A7;",act:openExternal}];
+  if(g?.copied) items.push({label:"Mostrar no Explorador",icon:"&#xED25;",act:()=>post("/api/mostrar?caminho="+encodeURIComponent(g.pcPath))});
+  items.push("-",{label:"Apagar do iPhone…",icon:"&#xE74D;",danger:true,act:()=>$("vTrash").click()});
+  showMenu(r.right-240,r.bottom+6,items);
+};
+document.addEventListener("keydown",e=>{
+  if($("sheet").classList.contains("on")){ if(e.key==="Escape"){$("dlgNo")?.click();e.stopImmediatePropagation()} return }
+  if($("menu").classList.contains("on")&&e.key==="Escape"){ hideMenu(); e.stopImmediatePropagation(); return }
+  if($("viewer").classList.contains("on")){
+    if(e.key==="Escape"){ if($("vInfo").classList.contains("on")) $("vInfo").classList.remove("on"); else closeViewer() }
+    else if(e.key==="ArrowLeft"){stepV(-1)} else if(e.key==="ArrowRight"){stepV(1)}
+    else if(e.key===" "){ if(vVideo()) togglePlay(); else closeViewer() }
+    else if(e.key==="i"||e.key==="I"){ $("vInfoBtn").click() }
+    else if(e.key==="m"||e.key==="M"){ $("vMute").click() }
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation(); return;
+  }
+  if(e.key===" "&&!e.target.closest("input")){
+    e.preventDefault();
+    if(kind==="arquivos"){ const n=[...fSel].find(x=>previewable(x)); if(n) openViewer(fItems.filter(i=>!i.dir&&previewable(i.name)).map(fItem),"f:"+n) }
+    else { const id=last&&sel.has(last)?last:[...sel][0]; if(id) openViewer(visible().map(gItem),id) }
+    e.stopImmediatePropagation();
+  }
+},{capture:true});
+
+load(); loadDevice(); poll();
+setInterval(()=>{ if(!dev?.connected) loadDevice() }, 5000);   // detecta quando o iPhone é conectado
+setInterval(()=>fetch("/api/ping").catch(()=>{}), 15000);        // "a janela ainda está aberta"
+
+// ---------------------------------------------------------------- janela do app (sem moldura)
+const host=window.chrome?.webview;
+if(host){
+  document.body.classList.add("inapp");
+  const send=m=>host.postMessage(m);
+  $("lights").onclick=e=>{const b=e.target.closest("[data-w]");if(b)send(b.dataset.w)};
+  const hdr=document.querySelector("header");
+  hdr.addEventListener("mousedown",e=>{ if(e.button===0&&!e.target.closest("button,input,.pill,.seg")) send("drag") });
+  hdr.addEventListener("dblclick",e=>{ if(!e.target.closest("button,input,.pill,.seg")) send("max") });
+  for(const d of ["n","s","w","e","nw","ne","sw","se"]){
+    const el=document.createElement("div"); el.className="edge "+d;
+    el.onmousedown=e=>{e.preventDefault();send("resize:"+d)}; document.body.appendChild(el);
+  }
+  host.addEventListener("message",e=>{
+    if(e.data==="maximized")document.body.classList.add("maxed");
+    if(e.data==="normal")document.body.classList.remove("maxed");
+  });
+  addEventListener("blur",()=>document.body.classList.add("blurred"));
+  addEventListener("focus",()=>document.body.classList.remove("blurred"));
+}
+addEventListener("pagehide",()=>navigator.sendBeacon("/api/tchau"));
+</script>
+</body>
+</html>
