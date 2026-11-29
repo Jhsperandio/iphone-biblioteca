@@ -3,7 +3,10 @@
 // (Python, Dispositivos Apple, componente do iPhone, WebView2) rodando o Instalar.ps1. No fim registra o app em
 // Configurações › Aplicativos, com desinstalador. Gerado por build.ps1 (compilador C# 5 que já vem no Windows).
 //   iPhoneBiblioteca-Setup.exe               instala / atualiza
+//   iPhoneBiblioteca-Setup.exe /atualizar    instala sem perguntar e reabre o app (usado pelo próprio app)
+//   iPhoneBiblioteca-Setup.exe /silencioso   instala sem janela (atualização ao fechar o app)
 //   Desinstalar.exe /desinstalar              (cópia deste .exe na pasta do app) remove o app
+// A versão vem do versao.txt embutido (o build.ps1 também a grava nos atributos do .exe).
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -16,16 +19,12 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("iPhone Biblioteca — Instalador")]
-[assembly: AssemblyProduct("iPhone Biblioteca")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace IphoneBibliotecaSetup
 {
     static class Setup
     {
-        public const string Version = "1.2.0";
+        public static readonly string Version = ReadText("app/versao.txt", "0.0.0").Trim();
         public const string AppName = "iPhone Biblioteca";
         public static readonly string AppDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\iPhoneBiblioteca");
         public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "iPhoneBiblioteca");
@@ -36,8 +35,15 @@ namespace IphoneBibliotecaSetup
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            if (args.Length > 0 && args[0].Trim('/', '-').ToLower() == "desinstalar") { Uninstall(); return; }
-            Application.Run(new SetupForm());
+            string mode = args.Length > 0 ? args[0].Trim('/', '-').ToLower() : "";
+            if (mode == "desinstalar") { Uninstall(); return; }
+            Application.Run(new SetupForm(mode == "atualizar" || mode == "silencioso", mode == "atualizar", mode == "silencioso"));
+        }
+
+        static string ReadText(string res, string fallback)
+        {
+            try { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(res)) using (var r = new StreamReader(s)) return r.ReadToEnd(); }
+            catch { return fallback; }
         }
 
         public static Icon AppIcon(int size)
@@ -132,9 +138,14 @@ namespace IphoneBibliotecaSetup
         Process proc;
         string tempDir;
         bool done, running;
+        readonly bool auto, relaunch, hidden;
 
-        public SetupForm()
+        // auto: instala sem esperar clique; relaunch: reabre o app no fim; hidden: sem janela (atualização silenciosa)
+        public SetupForm(bool auto, bool relaunch, bool hidden)
         {
+            this.auto = auto; this.relaunch = relaunch; this.hidden = hidden;
+            if (hidden) { ShowInTaskbar = false; Opacity = 0; WindowState = FormWindowState.Minimized; }
+            if (auto) Shown += delegate { StartInstall(); };
             Text = "Instalar " + Setup.AppName;
             Icon = Setup.AppIcon(32);
             BackColor = Bg; ForeColor = TextC;
@@ -222,7 +233,7 @@ namespace IphoneBibliotecaSetup
         void StartInstall()
         {
             running = true; primary.Enabled = false; primary.Text = "Instalando…"; secondary.Enabled = false;
-            note.Text = "Instalando… Se o Windows pedir permissão (ex.: Microsoft Store), confirme.";
+            note.Text = auto ? "Atualizando para a versão " + Setup.Version + "…" : "Instalando… Se o Windows pedir permissão (ex.: Microsoft Store), confirme.";
             spin.Start();
             try
             {
@@ -293,12 +304,19 @@ namespace IphoneBibliotecaSetup
                     : "Instalado com avisos (veja os itens com !). A galeria funciona; a aba Arquivos e o nome do iPhone precisam dos itens que falharam. Rode o instalador de novo para tentar outra vez.";
                 primary.Text = "Abrir o iPhone Biblioteca"; primary.Enabled = true;
                 secondary.Text = "Fechar"; secondary.Enabled = true;
+                if (auto)
+                {
+                    if (relaunch) LaunchApp();
+                    var t = new Timer { Interval = hidden ? 10 : 1500 };
+                    t.Tick += delegate { t.Stop(); Close(); }; t.Start();
+                }
             }
             else
             {
                 bar.BackColor = Red;
                 note.Text = (error ?? "A instalação não terminou.") + " Verifique a internet e rode o instalador de novo.";
                 primary.Text = "Tentar de novo"; primary.Enabled = true; secondary.Text = "Fechar"; secondary.Enabled = true;
+                if (hidden) { Close(); return; }   // atualização silenciosa que falhou: a versão antiga continua funcionando
                 for (int i = 0; i < state.Length; i++) if (state[i] == 1) SetState(i, 3, null);
                 current = -1; for (int i = 0; i < state.Length; i++) if (state[i] != 2) SetState(i, 0, "");
             }

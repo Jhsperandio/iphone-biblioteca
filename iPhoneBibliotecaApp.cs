@@ -6,8 +6,13 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -49,6 +54,8 @@ namespace IphoneBiblioteca
         Process server;
         string serverUrl, serverErr = "";
         bool webReady, navigated;
+        string updateVersion, updateFile;   // atualização baixada e conferida, pronta para instalar
+        bool updateLaunched;
 
         public MainForm(EventWaitHandle showSignal)
         {
@@ -60,6 +67,7 @@ namespace IphoneBiblioteca
             MinimumSize = new Size(560, 420);
             RestoreBounds_();                   // volta com o tamanho/posição da última vez
             FormClosing += delegate { SaveBounds(); };
+            FormClosed += delegate { ApplyUpdateOnExit(); };
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             wv.Dock = DockStyle.Fill;
@@ -177,7 +185,10 @@ namespace IphoneBiblioteca
             st.IsGeneralAutofillEnabled = false;
             wv.CoreWebView2.NewWindowRequested += (s, e) => { e.Handled = true; };
             wv.CoreWebView2.WebMessageReceived += OnWebMessage;
+            // a página recarregou? avisa de novo se há atualização pronta
+            wv.CoreWebView2.NavigationCompleted += (s, e) => { if (updateVersion != null) Post("update:" + updateVersion); };
             webReady = true;
+            Task.Run(() => CheckForUpdate());   // em segundo plano; sem internet, não faz nada
             if (serverUrl == null) wv.CoreWebView2.NavigateToString(LoadingHtml(null));
             TryNavigate();
         }
@@ -206,6 +217,7 @@ namespace IphoneBiblioteca
             string msg; try { msg = e.TryGetWebMessageAsString(); } catch { return; }
             switch (msg)
             {
+                case "update-now": RunUpdateNow(); return;
                 case "drag": ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); return;
                 case "close": Close(); return;
                 case "min": WindowState = FormWindowState.Minimized; return;
@@ -224,6 +236,105 @@ namespace IphoneBiblioteca
                 }
                 if (ht != 0) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)ht, IntPtr.Zero); }
             }
+        }
+
+        // ------------------------------------------------------------------ atualização automática
+        // Procura a release mais nova no GitHub; se for mais nova que a instalada, baixa o instalador,
+        // confere o SHA-256 informado pelo GitHub e avisa a tela. Instala na hora (se a pessoa pedir) ou ao fechar.
+        const string Repo = "Jhsperandio/iphone-biblioteca";
+        const string SetupAsset = "iPhoneBiblioteca-Setup.exe";
+
+        static string InstalledVersion(string appDir)
+        {
+            try { return File.ReadAllText(Path.Combine(appDir, "versao.txt")).Trim(); } catch { return "0.0.0"; }
+        }
+
+        static Version ParseVersion(string s)
+        {
+            Version v; return Version.TryParse((s ?? "").Trim().TrimStart('v', 'V'), out v) ? v : new Version(0, 0, 0);
+        }
+
+        static string Sha256(string file)
+        {
+            using (var sha = SHA256.Create()) using (var f = File.OpenRead(file))
+                return BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+        }
+
+        void CheckForUpdate()
+        {
+            try
+            {
+                string current = InstalledVersion(appDir);
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                string json;
+                using (var wc = new WebClient())
+                {
+                    wc.Headers[HttpRequestHeader.UserAgent] = "iPhoneBiblioteca/" + current;
+                    wc.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+                    wc.Encoding = Encoding.UTF8;
+                    json = wc.DownloadString("https://api.github.com/repos/" + Repo + "/releases/latest");
+                }
+                var rel = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
+                if (rel == null) return;
+                string tag = rel.ContainsKey("tag_name") ? rel["tag_name"] as string : null;
+                if (ParseVersion(tag) <= ParseVersion(current)) return;          // já está na mais nova
+
+                string url = null, digest = null;
+                var assets = rel.ContainsKey("assets") ? rel["assets"] as object[] : null;
+                if (assets != null)
+                    foreach (var o in assets)
+                    {
+                        var a = o as Dictionary<string, object>;
+                        if (a == null || (a["name"] as string) != SetupAsset) continue;
+                        url = a["browser_download_url"] as string;
+                        digest = a.ContainsKey("digest") ? a["digest"] as string : null;
+                    }
+                // sem instalador anexado (o robô ainda está gerando) ou sem hash para conferir: tenta na próxima abertura
+                if (url == null || digest == null || !digest.StartsWith("sha256:")) return;
+                string want = digest.Substring(7).ToLowerInvariant();
+
+                string version = tag.TrimStart('v', 'V');
+                string dir = Path.Combine(dataDir, "atualizacao");
+                Directory.CreateDirectory(dir);
+                string file = Path.Combine(dir, "iPhoneBiblioteca-Setup-" + version + ".exe");
+                if (!File.Exists(file) || Sha256(file) != want)
+                {
+                    string part = file + ".part";
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers[HttpRequestHeader.UserAgent] = "iPhoneBiblioteca/" + current;
+                        wc.DownloadFile(url, part);
+                    }
+                    if (Sha256(part) != want) { File.Delete(part); return; }      // não confere: descarta
+                    if (File.Exists(file)) File.Delete(file);
+                    File.Move(part, file);
+                }
+                // limpa instaladores de versões antigas
+                foreach (var old in Directory.GetFiles(dir, "iPhoneBiblioteca-Setup-*.exe"))
+                    if (!string.Equals(old, file, StringComparison.OrdinalIgnoreCase)) try { File.Delete(old); } catch { }
+
+                BeginInvoke((Action)(() => { updateVersion = version; updateFile = file; Post("update:" + version); }));
+            }
+            catch { /* sem internet ou GitHub fora do ar: o app segue normalmente */ }
+        }
+
+        void RunUpdateNow()
+        {
+            if (updateFile == null || !File.Exists(updateFile)) return;
+            try
+            {
+                Process.Start(new ProcessStartInfo(updateFile, "/atualizar") { UseShellExecute = true });
+                updateLaunched = true;
+                Close();
+            }
+            catch { }
+        }
+
+        void ApplyUpdateOnExit()
+        {
+            // a pessoa fechou sem atualizar: instala em silêncio agora; na próxima abertura já é a versão nova
+            if (updateLaunched || updateFile == null || !File.Exists(updateFile)) return;
+            try { Process.Start(new ProcessStartInfo(updateFile, "/silencioso") { UseShellExecute = true }); } catch { }
         }
 
         // tela mostrada enquanto o serviço sobe (ou se ele falhar)
