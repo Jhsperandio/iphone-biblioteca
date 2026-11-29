@@ -233,6 +233,59 @@ footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;di
 .sheet{background:var(--bg);border-radius:16px;overflow:hidden;width:min(720px,92vw);box-shadow:0 20px 60px #000}
 .sheet img{width:100%;max-height:60vh;object-fit:contain;background:#000;display:block}
 .sheet .block{margin:14px;border-radius:10px}
+/* ================= modo compacto (padrão): menos espaço, mesma clareza ================= */
+:root{--tile:100px}
+body{font-size:13px}
+header{padding:6px 12px;gap:8px}
+header .nav{gap:6px}
+.seg button{height:24px;padding:0 9px}
+.seg button i{font-size:13px}
+.icon-btn{width:26px;height:26px;border-radius:7px}
+.pill{height:20px;padding:0 9px;font-size:11px}
+main{padding:0 14px 14px}
+.title{padding:12px 0 6px;gap:10px}
+.title h1{font-size:20px}
+.title p{font-size:12px;margin-top:1px}
+.link{font-size:12px}
+.cap{margin:12px 2px 6px;font-size:10.5px}
+.block{border-radius:10px}
+.row{min-height:36px;padding:0 12px;gap:10px}
+.row+.row::before{left:44px}
+.row.frow::before{left:74px!important}
+.sq{width:22px;height:22px;border-radius:6px}
+.sq .i{font-size:12px!important}
+.fchk{width:18px;height:18px}
+.grid{gap:2px;border-radius:10px}
+.tile .badge{left:5px;right:5px;bottom:4px;font-size:10px}
+.tile .chk{width:20px;height:20px;top:5px;right:5px}
+.tile .done{top:5px;left:5px;height:16px;font-size:9px}
+footer{padding:7px 14px 9px;gap:7px}
+.foot{gap:10px;flex-wrap:wrap}
+.dest{gap:8px}
+.dest .path{font-size:11.5px}
+.primary{height:30px;padding:0 16px;border-radius:15px;font-size:13px}
+.secondary{height:26px;padding:0 11px;border-radius:13px;font-size:12px}
+.seg.small button{height:21px;padding:0 8px;font-size:11.5px}
+.xfer .row{min-height:40px}
+.xfer-list{max-height:130px}
+.empty{padding:36px 16px}
+.empty .big{font-size:36px;margin-bottom:10px}
+.empty h2{font-size:15px}
+.steps{margin-top:12px}
+.vctl{height:40px}
+.vstrip{height:36px}.vstrip img{width:22px;height:32px}.vstrip img.cur{width:40px;height:36px}
+.vtools .vbtn{width:40px;height:40px}
+.vtopbar{height:50px}
+/* janela estreita: some o que é secundário */
+@media (max-width:820px){
+  #zoom{display:none}
+  .dest>div>div:first-child{display:none}
+  .title p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:640px){
+  #org{display:none}
+  .pill span:last-child{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+}
 </style>
 </head>
 <body>
@@ -245,7 +298,7 @@ footer{border-top:1px solid #2a2a2c;background:#19191b;padding:12px 24px 16px;di
         <button class="x" data-w="max" title="Maximizar">+</button>
       </div>
       <button class="icon-btn" id="refresh" title="Ler o iPhone de novo"><i class="i">&#xE72C;</i></button>
-      <input type="range" id="zoom" min="90" max="240" value="132" title="Tamanho das miniaturas" style="width:80px;accent-color:#aeaeb2">
+      <input type="range" id="zoom" min="72" max="220" value="100" title="Tamanho das miniaturas" style="width:80px;accent-color:#aeaeb2">
     </div>
     <div class="nav">
       <div class="seg" id="kind">

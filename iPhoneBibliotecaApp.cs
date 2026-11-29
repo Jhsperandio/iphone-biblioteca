@@ -56,8 +56,10 @@ namespace IphoneBiblioteca
             BackColor = Bg;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(1120, 800);
-            MinimumSize = new Size(720, 520);
+            Size = new Size(900, 620);          // compacto por padrão
+            MinimumSize = new Size(560, 420);
+            RestoreBounds_();                   // volta com o tamanho/posição da última vez
+            FormClosing += delegate { SaveBounds(); };
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             wv.Dock = DockStyle.Fill;
@@ -84,6 +86,38 @@ namespace IphoneBiblioteca
             v = 2; DwmSetWindowAttribute(Handle, 33, ref v, 4);       // cantos arredondados (Windows 11)
             var m = new MARGINS(); m.t = 1; DwmExtendFrameIntoClientArea(Handle, ref m); // sombra
             StartServer(); // sobe em paralelo com o WebView2 (aqui a janela já existe para receber o endereço)
+        }
+
+        // ------------------------------------------------------------------ tamanho/posição lembrados
+        string BoundsFile { get { return Path.Combine(dataDir, "janela.txt"); } }
+
+        void RestoreBounds_()
+        {
+            try
+            {
+                var p = File.ReadAllText(BoundsFile).Split(',');
+                var r = new Rectangle(int.Parse(p[0]), int.Parse(p[1]), int.Parse(p[2]), int.Parse(p[3]));
+                // só usa se ainda couber em alguma tela (monitor desconectado, resolução mudou…)
+                foreach (var s in Screen.AllScreens)
+                    if (s.WorkingArea.IntersectsWith(r) && r.Width >= MinimumSize.Width && r.Height >= MinimumSize.Height)
+                    {
+                        StartPosition = FormStartPosition.Manual; Bounds = r;
+                        if (p.Length > 4 && p[4] == "max") Load += delegate { MaximizedBounds = Screen.FromControl(this).WorkingArea; WindowState = FormWindowState.Maximized; };
+                        return;
+                    }
+            }
+            catch { }
+        }
+
+        void SaveBounds()
+        {
+            try
+            {
+                var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                Directory.CreateDirectory(dataDir);
+                File.WriteAllText(BoundsFile, r.X + "," + r.Y + "," + r.Width + "," + r.Height + "," + (WindowState == FormWindowState.Maximized ? "max" : "normal"));
+            }
+            catch { }
         }
 
         void BringUp()
