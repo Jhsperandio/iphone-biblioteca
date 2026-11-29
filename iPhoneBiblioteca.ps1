@@ -8,13 +8,23 @@
 param(
     [int]$Porta = 8766,
     [string]$Pasta = (Join-Path ([Environment]::GetFolderPath('MyVideos')) 'iPhone'),
-    [switch]$SemJanela
+    [switch]$SemJanela,
+    [int]$Pai = 0          # PID do iPhoneBiblioteca.exe: o serviço fecha junto com ele
 )
 
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 Add-Type -AssemblyName System.Web, System.Net.Http
-Add-Type -TypeDefinition (Get-Content (Join-Path $here 'IphoneShell.cs') -Raw)
+# o C# é compilado uma vez e guardado (abrir fica bem mais rápido); recompila se o arquivo mudar
+$cs = Join-Path $here 'IphoneShell.cs'
+$binDir = Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\bin'
+$csHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($cs))).Replace('-', '').Substring(0, 12)
+$dll = Join-Path $binDir ('IphoneShell.{0}.{1}.dll' -f $PSVersionTable.PSEdition, $csHash)
+if (-not (Test-Path $dll)) {
+    New-Item -ItemType Directory -Force $binDir | Out-Null
+    try { Add-Type -TypeDefinition (Get-Content $cs -Raw) -OutputAssembly $dll -OutputType Library } catch { }
+}
+if (Test-Path $dll) { Add-Type -Path $dll } else { Add-Type -TypeDefinition (Get-Content $cs -Raw) }
 
 $cacheDir = Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\miniaturas'
 New-Item -ItemType Directory -Force $cacheDir | Out-Null
@@ -222,9 +232,9 @@ function Invoke-Route($ctx) {
 
     # Segurança: outros sites abertos no navegador conseguem MANDAR pedidos para localhost (sem ler a resposta).
     # Toda ação exige a chave desta execução, que só a tela do app recebe. Ficam livres apenas leituras
-    # inofensivas usadas por <img> e os sinais "focar"/"tchau".
+    # inofensivas usadas por <img> e o sinal "tchau".
     $free = ($req.HttpMethod -eq 'GET' -and ($path -in '/', '/api/ping', '/api/miniatura', '/api/foto-hq', '/py/icon')) -or
-            ($req.HttpMethod -eq 'POST' -and ($path -in '/api/focar', '/api/tchau'))
+            ($req.HttpMethod -eq 'POST' -and ($path -in '/api/tchau'))
     if (-not $free -and $req.Headers['X-IB-Token'] -ne $S.Token) {
         return Send-Json $ctx @{ ok = $false; erro = 'acesso negado' } 403
     }
@@ -373,7 +383,6 @@ function Invoke-Route($ctx) {
             return Send-Json $ctx @{ ok = $true }
         }
         'GET /api/ping' { return Send-Json $ctx @{ app = 'iPhoneBiblioteca' } }
-        'POST /api/focar' { Send-Json $ctx @{ ok = $true }; Show-Window "http://localhost:$Porta/"; return }
         'POST /api/tchau' { $S.ByeAt = Get-Date; return Send-Json $ctx @{ ok = $true } }
         default { return Send-Bytes $ctx 404 ([Text.Encoding]::UTF8.GetBytes('Não encontrado')) 'text/plain' }
     }
@@ -381,35 +390,11 @@ function Invoke-Route($ctx) {
 
 # ----------------------------------------------------------------------------- main
 
-Add-Type -Namespace IphoneBib -Name Focus -MemberDefinition @'
-[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-'@
-$S.Win = $null
 function Start-Hidden([string]$exe, [string]$argLine) {
-    # processo sem nenhuma janela de console (nem o Terminal do Windows aparece)
+    # processo sem nenhuma janela de console
     $psi = [Diagnostics.ProcessStartInfo]::new($exe, $argLine)
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     [Diagnostics.Process]::Start($psi)
-}
-function Open-Window([string]$u) {
-    # janela de app própria (WebView2, componente do Windows) — nada de navegador
-    $flavor = if ($PSVersionTable.PSEdition -eq 'Core') { 'core' } else { 'net462' }
-    $wvLib = Join-Path $env:LOCALAPPDATA "iPhoneBiblioteca\webview2\$flavor\Microsoft.Web.WebView2.WinForms.dll"
-    if ((Test-Path $wvLib) -and (Test-Path (Join-Path $here 'AppWindow.ps1'))) {
-        $S.Win = Start-Hidden (Get-Process -Id $PID).Path "-NoProfile -STA -ExecutionPolicy Bypass -File `"$(Join-Path $here 'AppWindow.ps1')`" -Url $u"
-        return
-    }
-    Add-Type -AssemblyName System.Windows.Forms
-    [Windows.Forms.MessageBox]::Show("A janela do app não está instalada.`nRode `"Instalar iPhone Biblioteca`" de novo (precisa de internet só nessa vez).", 'iPhone Biblioteca') | Out-Null
-    $S.Running = $false
-}
-function Show-Window([string]$u) {
-    if ($S.Win -and -not $S.Win.HasExited) {
-        $S.Win.Refresh(); $h = $S.Win.MainWindowHandle
-        if ($h -ne [IntPtr]::Zero) { [void][IphoneBib.Focus]::ShowWindow($h, 9); [void][IphoneBib.Focus]::SetForegroundWindow($h); return }
-    }
-    Open-Window $u
 }
 
 function Test-Busy {
@@ -423,24 +408,12 @@ function Test-Busy {
     return $false
 }
 
-# já está aberto? então só mostra a janela
-foreach ($p in $Porta..($Porta + 20)) {
-    try {
-        $r = Invoke-RestMethod "http://localhost:$p/api/ping" -TimeoutSec 1
-        if ($r.app -eq 'iPhoneBiblioteca') {
-            if (-not $SemJanela) { Invoke-RestMethod -Method Post "http://localhost:$p/api/focar" -TimeoutSec 3 | Out-Null }
-            exit 0
-        }
-    } catch { }
-}
 
-# falta alguma dependência? instala antes (janela visível com o progresso)
+# falta alguma dependência? instala antes (janela visível com o progresso). Só confere arquivos: é instantâneo.
 $HelperPy = Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\venv\Scripts\python.exe'
 $installer = Join-Path $here 'Instalar.ps1'
-$wvOk = Test-Path (Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\webview2\core\Microsoft.Web.WebView2.WinForms.dll')
-if ((Test-Path $installer) -and (-not (Test-Path $HelperPy) -or -not $wvOk -or -not (Get-AppxPackage -Name 'AppleInc.AppleDevices' -ErrorAction SilentlyContinue))) {
-    $ps = (Get-Process -Id $PID).Path
-    Start-Process $ps -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+if ((Test-Path $installer) -and -not (Test-Path $HelperPy)) {
+    Start-Process (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
         "& '$installer' -SoDependencias; Write-Host ''; Write-Host '  Abrindo o app…'; Start-Sleep 2" -Wait
 }
 
@@ -449,12 +422,18 @@ foreach ($p in $Porta..($Porta + 20)) {
     try {
         $l = [Net.HttpListener]::new(); $l.Prefixes.Add("http://localhost:$p/"); $l.Start()
         $listener = $l; $Porta = $p; break
-    } catch { }
+    } catch {
+        # porta ocupada: se for o próprio app já rodando, devolve o endereço dele (o .exe lê esta linha) e sai.
+        # (perguntar só a uma porta ocupada é instantâneo; numa porta livre o Windows demora ~1 s para recusar)
+        try {
+            $r = Invoke-RestMethod "http://localhost:$p/api/ping" -TimeoutSec 2
+            if ($r.app -eq 'iPhoneBiblioteca') { Write-Host "  Endereço:     http://localhost:$p/"; exit 0 }
+        } catch { }
+    }
 }
 if (-not $listener) { Write-Host 'Não consegui abrir uma porta local.' -ForegroundColor Red; exit 1 }
 
 # ajudante em Python (instalado pelo Instalar.ps1)
-Add-Type -AssemblyName System.Net.Http
 $Http = [Net.Http.HttpClient]::new(); $Http.Timeout = [TimeSpan]::FromSeconds(90)
 $Http.DefaultRequestHeaders.Add('X-IB-Token', $S.Token)   # o ajudante só aceita chamadas com a chave
 $Helper = $null; $HelperPort = 0
@@ -468,16 +447,16 @@ Write-Host ''
 Write-Host '  iPhone Biblioteca está aberto' -ForegroundColor Cyan
 Write-Host "  Endereço:     $url"
 Write-Host "  Salvando em:  $($S.Dest)"
-Write-Host '  O app fecha sozinho quando você fecha a janela dele.'
 Write-Host ''
-if (-not $SemJanela) { Open-Window $url }
+[Console]::Out.Flush()
 
-# fecha sozinho quando a janela some (sem sinal da página) e não há cópia em andamento
+# quando sai: a janela do app (iPhoneBiblioteca.exe, -Pai) fechou e não há cópia em andamento.
+# Sem -Pai (rodando à mão), sai quando a página some (sem sinal) por um tempo.
 $S.LastSeen = Get-Date; $S.ByeAt = $null
 function Test-ShouldExit {
+    if ($Pai) { return (-not (Get-Process -Id $Pai -ErrorAction SilentlyContinue) -and -not (Test-Busy)) }
     if ($SemJanela) { return $false }
     $now = Get-Date
-    if ($S.Win) { return ($S.Win.HasExited -and -not (Test-Busy)) }   # janela própria: fechou = sai
     $gone = ($S.ByeAt -and $S.LastSeen -le $S.ByeAt -and ($now - $S.ByeAt).TotalSeconds -gt 10) -or
             (($now - $S.LastSeen).TotalSeconds -gt 180)
     return ($gone -and -not (Test-Busy))

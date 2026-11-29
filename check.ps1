@@ -23,6 +23,16 @@ foreach ($f in Get-ChildItem $root -Filter *.ps1) {
 try { Add-Type -TypeDefinition (Get-Content (Join-Path $root 'IphoneShell.cs') -Raw) -ErrorAction Stop; Ok 'IphoneShell.cs compila' }
 catch { Bad "IphoneShell.cs: $($_.Exception.Message)" }
 
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$wv = Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\webview2\net462'
+if ((Test-Path $csc) -and (Test-Path "$wv\Microsoft.Web.WebView2.WinForms.dll")) {
+    $exe = Join-Path ([IO.Path]::GetTempPath()) 'iphonebib_check.exe'
+    $o = & $csc /nologo /target:winexe "/out:$exe" "/win32icon:$(Join-Path $root 'app.ico')" /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+        "/r:$wv\Microsoft.Web.WebView2.Core.dll" "/r:$wv\Microsoft.Web.WebView2.WinForms.dll" (Join-Path $root 'iPhoneBibliotecaApp.cs') 2>&1
+    if ($LASTEXITCODE) { Bad "iPhoneBibliotecaApp.cs: $($o -join ' ')" } else { Ok 'iPhoneBibliotecaApp.cs compila (.exe)' }
+    Remove-Item $exe -ErrorAction SilentlyContinue
+} else { Write-Host '  aviso  csc/WebView2 ausentes: iPhoneBibliotecaApp.cs não verificado' -ForegroundColor Yellow }
+
 $py = @("$env:LOCALAPPDATA\iPhoneBiblioteca\venv\Scripts\python.exe", (Get-Command python -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if ($py) {
     $src = Join-Path $root 'iphone_helper.py'

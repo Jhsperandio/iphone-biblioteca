@@ -21,7 +21,7 @@ $VenvPy  = Join-Path $Venv 'Scripts\python.exe'
 $PyPkg   = 'pymobiledevice3==11.66.1'
 $WvPkg   = '1.0.2903.40'
 $WvSha   = 'EF128016DD1E51C59178C827ED5B8AA3322C57AFA8675D930F8109505542AD74'  # SHA-256 do pacote oficial
-$Files   = 'iPhoneBiblioteca.ps1', 'IphoneShell.cs', 'ui.html', 'iphone_helper.py', 'Instalar.ps1', 'AppWindow.ps1', 'app.ico', 'Abrir iPhone Biblioteca.bat', 'Instalar iPhone Biblioteca.bat'
+$Files   = 'iPhoneBiblioteca.ps1', 'IphoneShell.cs', 'ui.html', 'iphone_helper.py', 'Instalar.ps1', 'iPhoneBibliotecaApp.cs', 'app.ico', 'Abrir iPhone Biblioteca.bat', 'Instalar iPhone Biblioteca.bat'
 
 function Step($t)  { Write-Host "`n  $t" -ForegroundColor Cyan }
 function Ok($t)    { Write-Host "    ✓ $t" -ForegroundColor Green }
@@ -146,23 +146,41 @@ else {
     finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
 }
 
-# ---------------------------------------------------------------- 6. atalhos
+# ---------------------------------------------------------------- 6. aplicativo (iPhoneBiblioteca.exe)
 if (-not $SoDependencias) {
-    Step '6. Atalhos'
+    Step '6. Aplicativo'
+    # compila o .exe com o compilador do .NET Framework que já vem no Windows (nada é baixado)
+    $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    if (-not (Test-Path $csc)) { $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" }
+    $wv462 = Join-Path $Data 'webview2\net462'
+    Get-Process iPhoneBiblioteca -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    try {
+        foreach ($d in 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll') {
+            Copy-Item (Join-Path $wv462 $d) $AppDir -Force
+        }
+        $out = & $csc /nologo /target:winexe /optimize+ "/out:$AppDir\iPhoneBiblioteca.exe" "/win32icon:$AppDir\app.ico" `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$AppDir\Microsoft.Web.WebView2.Core.dll" "/r:$AppDir\Microsoft.Web.WebView2.WinForms.dll" `
+            "$AppDir\iPhoneBibliotecaApp.cs" 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ($out -join ' ') }
+        Remove-Item "$AppDir\AppWindow.ps1" -ErrorAction SilentlyContinue   # janela antiga (versão 1.0.0)
+        Ok "$AppDir\iPhoneBiblioteca.exe"
+    } catch { Fail "não consegui montar o aplicativo: $($_.Exception.Message)" }
+}
+
+# ---------------------------------------------------------------- 7. atalhos
+if (-not $SoDependencias) {
+    Step '7. Atalhos'
     $ws = New-Object -ComObject WScript.Shell
-    $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
-    $exe = if ($pwsh) { $pwsh } else { "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" }
     $targets = @(
         (Join-Path ([Environment]::GetFolderPath('Desktop')) 'iPhone Biblioteca.lnk'),
         (Join-Path ([Environment]::GetFolderPath('Programs')) 'iPhone Biblioteca.lnk')
     )
     foreach ($l in $targets) {
         $s = $ws.CreateShortcut($l)
-        # conhost --headless: abre sem nenhuma janela de console (nem o Terminal do Windows)
-        $s.TargetPath = "$env:SystemRoot\System32\conhost.exe"
-        $s.Arguments = "--headless `"$exe`" -NoProfile -STA -ExecutionPolicy Bypass -File `"$AppDir\iPhoneBiblioteca.ps1`""
+        $s.TargetPath = "$AppDir\iPhoneBiblioteca.exe"
+        $s.Arguments = ''
         $s.WorkingDirectory = $AppDir
-        $s.IconLocation = "$AppDir\app.ico,0"
+        $s.IconLocation = "$AppDir\iPhoneBiblioteca.exe,0"
         $s.Description = 'Ver e copiar vídeos e arquivos do iPhone'
         $s.Save()
     }
