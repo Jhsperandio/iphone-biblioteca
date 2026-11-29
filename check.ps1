@@ -27,7 +27,7 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $wv = Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\webview2\net462'
 if ((Test-Path $csc) -and (Test-Path "$wv\Microsoft.Web.WebView2.WinForms.dll")) {
     $exe = Join-Path ([IO.Path]::GetTempPath()) 'iphonebib_check.exe'
-    $o = & $csc /nologo /target:winexe "/out:$exe" "/win32icon:$(Join-Path $root 'app.ico')" /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+    $o = & $csc /nologo /target:winexe "/out:$exe" "/win32icon:$(Join-Path $root 'app.ico')" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
         "/r:$wv\Microsoft.Web.WebView2.Core.dll" "/r:$wv\Microsoft.Web.WebView2.WinForms.dll" (Join-Path $root 'iPhoneBibliotecaApp.cs') 2>&1
     if ($LASTEXITCODE) { Bad "iPhoneBibliotecaApp.cs: $($o -join ' ')" } else { Ok 'iPhoneBibliotecaApp.cs compila (.exe)' }
     Remove-Item $exe -ErrorAction SilentlyContinue
