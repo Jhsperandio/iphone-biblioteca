@@ -59,6 +59,7 @@ function Get-Prop($item, $name) { try { $item.ExtendedProperty($name) } catch { 
 
 function Invoke-Scan {
     $S.Items = @{}; $S.Folders = @(); $S.Device = $null
+    [IphoneBib.Shell]::ClearDeleted()
     $dev = Find-Device
     if (-not $dev) { return }
     $S.Device = $dev.Name
@@ -190,6 +191,20 @@ function Get-Library {
     }
 }
 
+function Get-ItemKey($o) { "$($o.name)|$($o.size)|$($o.date)" }
+
+# acha o item pelo id E confere a chave do arquivo (nome|tamanho|data). Os ids (i1, i2…) mudam quando o iPhone
+# é lido de novo; se não conferir, procura pela chave. -Strict (apagar): sem chave conferida, não devolve nada.
+function Resolve-Item([string]$id, [string]$key, [switch]$Strict) {
+    $o = if ($id) { $S.Items[$id] } else { $null }
+    if ($key) {
+        if ($o -and (Get-ItemKey $o) -eq $key) { return $o }
+        return ($S.Items.Values | Where-Object { (Get-ItemKey $_) -eq $key } | Select-Object -First 1)
+    }
+    if ($Strict) { return $null }
+    return $o
+}
+
 function Test-AllowedPath([string]$p) {
     # só arquivos dentro do cache de prévia ou da pasta de destino (resolve "..", "." etc. antes de comparar)
     if (-not $p) { return $false }
@@ -250,7 +265,7 @@ function Invoke-Route($ctx) {
             return Send-Json $ctx (Get-Library)
         }
         'GET /api/miniatura' {
-            $o = $S.Items[$q['id']]
+            $o = Resolve-Item $q['id'] $q['k']
             if (-not $o) { return Send-Bytes $ctx 404 @() 'text/plain' }
             $px = if ($q['grande']) { 900 } else { 320 }
             $key = [BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash(
@@ -271,8 +286,9 @@ function Invoke-Route($ctx) {
             $dest0 = if ($body.dest) { [string]$body.dest } else { $S.Dest }
             $org = if ($body.dest) { 'nenhum' } else { $S.Organize }
             $mode = if ($body.mover) { 'move' } else { 'copy' }
-            foreach ($id in @($body.ids)) {
-                $o = $S.Items[$id]; if (-not $o) { continue }
+            $ids = @($body.ids); $keys = @($body.keys)
+            for ($n = 0; $n -lt $ids.Count; $n++) {
+                $o = Resolve-Item $ids[$n] $(if ($n -lt $keys.Count) { $keys[$n] }); if (-not $o) { continue }
                 $dest = Get-DestPath $o $dest0 $org
                 $already = (Test-Path -LiteralPath $dest) -and ((Get-Item -LiteralPath $dest).Length -eq $o.size)
                 if ($already -and $mode -eq 'copy') { [IphoneBib.Shell]::MarkSkipped($o.id, $o.name, $dest, $o.size); continue }
@@ -284,8 +300,10 @@ function Invoke-Route($ctx) {
         }
         'POST /api/apagar' {
             $body = Read-Body $ctx
-            foreach ($id in @($body.ids)) {
-                $o = $S.Items[$id]; if (-not $o) { continue }
+            # só apaga o arquivo cuja chave (nome|tamanho|data) confere — nunca "o item na posição N"
+            $ids = @($body.ids); $keys = @($body.keys)
+            for ($n = 0; $n -lt $ids.Count; $n++) {
+                $o = Resolve-Item $ids[$n] $(if ($n -lt $keys.Count) { $keys[$n] }) -Strict; if (-not $o) { continue }
                 [IphoneBib.Shell]::Enqueue($o.id, $o.name, $o.Pidl, '', $o.size, 0, 'delete')
             }
             return Send-Json $ctx @{ ok = $true }
@@ -293,14 +311,14 @@ function Invoke-Route($ctx) {
         'POST /api/previa' {
             # copia o original para o cache (escondido) e devolve o progresso; quando pronto, a página toca do cache
             $body = Read-Body $ctx
-            $o = $S.Items[[string]$body.id]
+            $o = Resolve-Item ([string]$body.id) $body.key
             if (-not $o) { return Send-Json $ctx @{ ok = $false; erro = 'Item não encontrado.' } }
             $p = Get-PrevPath $o
             $file = Split-Path $p -Leaf
             if ((Test-Path -LiteralPath $p) -and (Get-Item -LiteralPath $p).Length -eq $o.size) {
                 return Send-Json $ctx @{ ok = $true; ready = $true; f = $file; copied = $o.size; total = $o.size }
             }
-            $jid = "prev:$($o.id)"
+            $jid = "prev:$file"   # por arquivo, não pela posição na lista
             $st = [IphoneBib.Shell]::Get($jid)
             if (-not $st -or $st.State -in 'erro', 'cancelado', 'pronto') {
                 New-Item -ItemType Directory -Force $PrevDir | Out-Null
@@ -311,7 +329,7 @@ function Invoke-Route($ctx) {
         }
         'GET /api/foto-hq' {
             # foto em alta (HEIC incluso) a partir do original no cache, decodificada pelos codecs do Windows
-            $o = $S.Items[$q['id']]
+            $o = Resolve-Item $q['id'] $q['k']
             if (-not $o) { return Send-Bytes $ctx 404 @() 'text/plain' }
             $p = Get-PrevPath $o
             if (-not (Test-Path -LiteralPath $p)) { return Send-Bytes $ctx 404 @() 'text/plain' }
@@ -380,6 +398,34 @@ function Invoke-Route($ctx) {
         }
         'POST /api/sair' {
             $S.Running = $false
+            return Send-Json $ctx @{ ok = $true }
+        }
+        'GET /api/fixados' {
+            # tela inicial: pastas fixadas (guardadas no PC, valem para todas as aberturas)
+            $pf = Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\fixados.json'
+            $list = $null
+            if (Test-Path $pf) { try { $list = @((Get-Content $pf -Raw -Encoding UTF8 | ConvertFrom-Json).pins) } catch { } }
+            if ($null -eq $list) {
+                $list = @(
+                    @{ type = 'galeria'; kind = 'video'; label = 'Vídeos' },
+                    @{ type = 'galeria'; kind = 'foto'; label = 'Fotos' },
+                    @{ type = 'pc'; path = $S.Dest; label = 'Salvos no PC' })
+            }
+            return Send-Json $ctx @{ pins = @($list) }
+        }
+        'POST /api/fixados' {
+            $body = Read-Body $ctx
+            $pf = Join-Path $env:LOCALAPPDATA 'iPhoneBiblioteca\fixados.json'
+            New-Item -ItemType Directory -Force (Split-Path $pf) | Out-Null
+            $json = ConvertTo-Json -InputObject @{ pins = @($body.pins) } -Depth 5
+            [IO.File]::WriteAllText($pf, $json, [Text.UTF8Encoding]::new($false))
+            return Send-Json $ctx @{ ok = $true }
+        }
+        'POST /api/abrir-local' {
+            # abre uma pasta do PC no Explorador (cartão "pasta do PC" da tela inicial)
+            $body = Read-Body $ctx; $p = [string]$body.path
+            if ($p -and (Test-Path -LiteralPath $p -PathType Container)) { Start-Process explorer.exe "`"$([IO.Path]::GetFullPath($p))`"" }
+            elseif ($p -eq $S.Dest) { New-Item -ItemType Directory -Force $S.Dest | Out-Null; Start-Process explorer.exe "`"$($S.Dest)`"" }
             return Send-Json $ctx @{ ok = $true }
         }
         'GET /api/ping' { return Send-Json $ctx @{ app = 'iPhoneBiblioteca' } }

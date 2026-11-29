@@ -207,6 +207,9 @@ namespace IphoneBib
 
         public static bool IsDeleted(string id) { lock (Lock) return Deleted.Contains(id); }
 
+        /// Chamado a cada nova leitura do iPhone: os ids recomeçam, e o que foi apagado já não aparece mais.
+        public static void ClearDeleted() { lock (Lock) Deleted.Clear(); }
+
         /// mode: "copy" | "move" (copia, confere e apaga do iPhone) | "delete" | "preview" (cópia escondida para o cache)
         public static void Enqueue(string id, string name, string src, string dest, long total, long createdTicks, string mode)
         {
