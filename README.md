@@ -12,7 +12,7 @@ App para Windows que lê o iPhone **pelo cabo USB** e mostra fotos, vídeos e ar
 - **Botão direito**: Pré-visualizar · Exportar · Exportar para… (qualquer pasta do PC) · Mover para o PC (copia, confere e só então apaga do iPhone) · Mover para pasta no iPhone (aba Arquivos) · Nova pasta · Mostrar no Explorador · Apagar do iPhone (com confirmação).
 - **Cópia segura**: mantém a data original, organiza por mês/dia, confere o tamanho de cada arquivo e pula o que já está no PC (selo *no PC*).
 
-Janela de aplicativo própria (sem navegador), com botões de janela no estilo Apple, modo escuro e visual minimalista. **Funciona 100% offline** — a internet só é usada uma vez, na instalação.
+Aplicativo próprio (`iPhoneBiblioteca.exe`, com ícone próprio na barra de tarefas — sem navegador e sem console), com botões de janela no estilo Apple, modo escuro e visual minimalista. Abre em menos de 1 segundo. **Funciona 100% offline** — a internet só é usada uma vez, na instalação.
 
 ## Instalar
 
@@ -28,7 +28,7 @@ O instalador cuida de tudo e pula o que já estiver instalado:
 | [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) | nome/modelo e arquivos dos apps | `pip`, num ambiente próprio em `%LOCALAPPDATA%\iPhoneBiblioteca` |
 | WebView2 (runtime + SDK) | janela do app | já vem no Windows 11; SDK oficial da Microsoft baixado do NuGet |
 
-Ao final, cria o atalho **iPhone Biblioteca** na Área de Trabalho e no Menu Iniciar. Se alguma dependência sumir depois, o app a reinstala sozinho ao abrir.
+Ao final, monta o aplicativo `iPhoneBiblioteca.exe` e cria o atalho **iPhone Biblioteca** na Área de Trabalho e no Menu Iniciar. Se alguma dependência sumir depois, o app a reinstala sozinho ao abrir.
 
 ## Usar
 
@@ -56,8 +56,8 @@ Atalhos: clique seleciona · Shift+clique seleciona um intervalo · Ctrl+A selec
 | `IphoneShell.cs` | miniaturas e cópia em streaming direto do iPhone (compilado na hora pelo PowerShell) |
 | `iphone_helper.py` | nome/modelo e arquivos dos apps via serviço da Apple (pymobiledevice3) |
 | `ui.html` | interface |
-| `AppWindow.ps1` | janela do app (WinForms + WebView2, sem moldura, botões estilo Apple) |
+| `iPhoneBibliotecaApp.cs` | o aplicativo (`iPhoneBiblioteca.exe`): janela WinForms + WebView2 sem moldura, botões estilo Apple; sobe o serviço em segundo plano e o encerra ao fechar. Compilado pelo instalador com o compilador do .NET Framework que já vem no Windows |
 | `app.ico` | ícone |
 | `Instalar.ps1` | instalador e verificação das dependências |
 
-Funciona no Windows PowerShell 5.1 (já vem no Windows) e no PowerShell 7. Requer Windows 10 ou 11.
+O serviço roda no Windows PowerShell 5.1 (já vem no Windows). Requer Windows 10 ou 11. `check.ps1` roda as checagens do projeto.
