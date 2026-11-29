@@ -46,6 +46,21 @@ Atalhos: clique seleciona · Shift+clique seleciona um intervalo · Ctrl+A selec
 
 > **Apagar do iPhone é definitivo** pelo app. Ao *mover*, o app só apaga depois de conferir que a cópia no PC chegou inteira.
 
+## Tela inicial
+
+O app abre no **Início**, com as pastas fixadas (por padrão: Vídeos, Fotos e a pasta do PC onde os arquivos são salvos). Fixe qualquer pasta pelo **botão direito → Fixar na tela inicial** — pastas dos apps (ex.: *Blackmagic Cam › LUT*), pastas do iPhone ou pastas do PC. Botão direito num cartão: abrir, renomear, mudar de posição ou desafixar.
+
+## Atualizações automáticas
+
+Ao abrir, o app procura (em segundo plano) a release mais nova deste repositório. Se houver, baixa o instalador, confere o SHA-256 informado pelo GitHub e mostra o selo **Atualização X**: clique para atualizar na hora (o app fecha, instala e abre de novo) ou deixe — ela é instalada sozinha quando você fechar o app. Sem internet, nada acontece.
+
+### Lançar uma versão nova
+
+1. Faça as mudanças na `main`.
+2. No GitHub: **Releases → Draft a new release**, crie a tag no formato **`v1.4.0`** e clique em **Publish release** (ou `gh release create v1.4.0 --title "…" --notes "…"`).
+3. O robô ([`.github/workflows/release.yml`](.github/workflows/release.yml)) gera o `iPhoneBiblioteca-Setup.exe` com essa versão e anexa à release em ~1 minuto.
+4. Pronto: os apps instalados se atualizam na próxima vez que abrirem.
+
 ## Limitações
 
 - **Downloads do Safari** e **iCloud Drive** não ficam acessíveis pelo cabo — o iOS não libera essas pastas para nenhum programa. Atalho: no app Arquivos, toque e segure no arquivo → **Mover** → *No meu iPhone › Blackmagic Cam*; ele passa a aparecer no app.
