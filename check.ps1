@@ -33,6 +33,9 @@ if ((Test-Path $csc) -and (Test-Path "$wv\Microsoft.Web.WebView2.WinForms.dll"))
     Remove-Item $exe -ErrorAction SilentlyContinue
 } else { Write-Host '  aviso  csc/WebView2 ausentes: iPhoneBibliotecaApp.cs não verificado' -ForegroundColor Yellow }
 
+try { & (Join-Path $root 'build.ps1') | Out-Null; Ok 'Setup.cs compila (instalador)' }
+catch { Bad "instalador: $($_.Exception.Message)" }
+
 $py = @("$env:LOCALAPPDATA\iPhoneBiblioteca\venv\Scripts\python.exe", (Get-Command python -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if ($py) {
     $src = Join-Path $root 'iphone_helper.py'
