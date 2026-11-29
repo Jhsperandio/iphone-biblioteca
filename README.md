@@ -1,2 +1,63 @@
-# iphone-biblioteca
-App para Windows que lê o iPhone pelo cabo e mostra fotos, vídeos e arquivos organizados, com prévia em alta e cópia segura para o PC.
+# iPhone Biblioteca
+
+App para Windows que lê o iPhone **pelo cabo USB** e mostra fotos, vídeos e arquivos de um jeito organizado, em vez das pastas confusas (`202611_a`, `100APPLE`…) que o Explorador de Arquivos mostra. Escolha o que quer e copie para o PC com barra de progresso.
+
+## O que faz
+
+- **Vídeos e Fotos por data**: miniaturas agrupadas por dia, como o app Fotos. Live Photos ficam fora da aba Vídeos.
+- **Pastas do iPhone**: mostra como o Windows divide o aparelho, para você entender onde cada coisa está.
+- **Arquivos**: acessa as pastas dos apps que aparecem em *No meu iPhone* no app Arquivos — por exemplo **Blackmagic Cam** (Media, LUT, Presets).
+- **Identificação do aparelho**: selo verde com modelo e nome (ex.: *iPhone 15 de Fulano*); clicando, mostra iOS, armazenamento e nº de série.
+- **Pré-visualização em alta qualidade**: vídeo original (até 4K HEVC) e fotos em alta (HEIC incluso), com ← → para navegar e espaço para tocar/pausar.
+- **Botão direito**: Pré-visualizar · Exportar · Exportar para… (qualquer pasta do PC) · Mover para o PC (copia, confere e só então apaga do iPhone) · Mover para pasta no iPhone (aba Arquivos) · Nova pasta · Mostrar no Explorador · Apagar do iPhone (com confirmação).
+- **Cópia segura**: mantém a data original, organiza por mês/dia, confere o tamanho de cada arquivo e pula o que já está no PC (selo *no PC*).
+
+Janela de aplicativo própria (sem navegador), com botões de janela no estilo Apple, modo escuro e visual minimalista. **Funciona 100% offline** — a internet só é usada uma vez, na instalação.
+
+## Instalar
+
+1. Baixe o `.zip` da [última release](../../releases/latest) e extraia.
+2. Dê dois cliques em **`Instalar iPhone Biblioteca.bat`**.
+
+O instalador cuida de tudo e pula o que já estiver instalado:
+
+| Dependência | Para quê | Como é instalada |
+| --- | --- | --- |
+| Python 3 | componente que fala com o iPhone | `winget` (Python.Python.3.13, só para o usuário) |
+| Dispositivos Apple | driver e serviço oficial da Apple | Microsoft Store via `winget` |
+| [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) | nome/modelo e arquivos dos apps | `pip`, num ambiente próprio em `%LOCALAPPDATA%\iPhoneBiblioteca` |
+| WebView2 (runtime + SDK) | janela do app | já vem no Windows 11; SDK oficial da Microsoft baixado do NuGet |
+
+Ao final, cria o atalho **iPhone Biblioteca** na Área de Trabalho e no Menu Iniciar. Se alguma dependência sumir depois, o app a reinstala sozinho ao abrir.
+
+## Usar
+
+1. Conecte o iPhone pelo cabo e desbloqueie.
+2. Se aparecer **Confiar neste computador?**, toque em **Confiar**.
+3. Abra o atalho **iPhone Biblioteca**.
+
+Os arquivos vão para `Vídeos\iPhone` (dá para trocar em **Alterar**). Fechar a janela fecha o app — as cópias em andamento terminam antes.
+
+Atalhos: clique seleciona · Shift+clique seleciona um intervalo · Ctrl+A seleciona tudo · duplo clique ou **Espaço** pré-visualiza · botão direito abre as opções.
+
+> **Apagar do iPhone é definitivo** pelo app. Ao *mover*, o app só apaga depois de conferir que a cópia no PC chegou inteira.
+
+## Limitações
+
+- **Downloads do Safari** e **iCloud Drive** não ficam acessíveis pelo cabo — o iOS não libera essas pastas para nenhum programa. Atalho: no app Arquivos, toque e segure no arquivo → **Mover** → *No meu iPhone › Blackmagic Cam*; ele passa a aparecer no app.
+- Só aparecem fotos e vídeos guardados no aparelho. Com *Otimizar armazenamento* do iCloud ativo, os originais ficam na nuvem.
+- Vídeos HEVC (`.MOV`) precisam da extensão HEVC do Windows para tocar no player padrão.
+
+## Como funciona
+
+| Arquivo | Papel |
+| --- | --- |
+| `iPhoneBiblioteca.ps1` | servidor local (só `localhost`) que lê a galeria pelo driver do Windows (Shell/MTP) e serve a interface |
+| `IphoneShell.cs` | miniaturas e cópia em streaming direto do iPhone (compilado na hora pelo PowerShell) |
+| `iphone_helper.py` | nome/modelo e arquivos dos apps via serviço da Apple (pymobiledevice3) |
+| `ui.html` | interface |
+| `AppWindow.ps1` | janela do app (WinForms + WebView2, sem moldura, botões estilo Apple) |
+| `app.ico` | ícone |
+| `Instalar.ps1` | instalador e verificação das dependências |
+
+Funciona no Windows PowerShell 5.1 (já vem no Windows) e no PowerShell 7. Requer Windows 10 ou 11.
